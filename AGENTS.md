@@ -9,7 +9,7 @@ behind `typing.Protocol` interfaces, chosen in `config.toml`; personas are YAML 
 API tier) is the first backend; others plug in via entry points.
 
 ## Current step
-- Live OK: KSP, ETS2 recall/stereo, Elite, DJ blend, Mac desk, M1 voice server (ADR 0029; Mac app via SSH tunnel, ADR 0030; Linux direct, first audio 0.9 s). Awaiting live: podcasts in a voice session (ADR 0032), local voice in a full session, scene topics (ADR 0026), research, topics, system health, desk weather, desk-feed remarks, controls/DJ split + guest picks, **M5** SCS keys, callbacks, Elite hand-off.
+- Live OK: KSP, ETS2 recall/stereo, Elite, DJ blend, podcasts on Linux (pause/resume around speech, no banter, end-of-episode comments; ADR 0032), Mac desk, M1 voice server (ADR 0029; Mac app via SSH tunnel, ADR 0030; Linux direct, first audio 0.9 s). Awaiting live: local voice in a full session, scene topics (ADR 0026), research, topics, system health, desk weather, desk-feed remarks, controls/DJ split + guest picks, **M5** SCS keys, callbacks, Elite hand-off.
 - Next: live checks above; tune `JAM_*` (`familiar_scs/events.py`), `SOLAR_NOON_HOUR` (`geo.py`), recall gate (`memory/keeper.py`); Touch Portal, KWin focus; M7 Vic2 adapter.
 - Known: 429s park a model 15 min, then `fallback_api_key_env`. GUI needs non-terminal PTT; several `[[ptt.bindings]]` OR together, evdev waits for re-plug (ADR 0031). Key presses go to the focused window (guard: fresh, unpaused telemetry).
 
