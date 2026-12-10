@@ -875,6 +875,12 @@ def create_app(
             raise web.HTTPNotFound(reason="Launcher logo not found")
         return web.FileResponse(LOGO)
 
+    async def revalidate(request: web.Request, response: web.StreamResponse) -> None:
+        # Launcher files change with every update; a cached app.js would hide new features.
+        if not request.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-cache")
+
+    app.on_response_prepare.append(revalidate)
     app.router.add_get("/", index)
     app.router.add_get("/familiar.svg", logo)
     panels = PanelRoutes(app, api.config)

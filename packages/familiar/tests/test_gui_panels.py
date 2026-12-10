@@ -226,3 +226,16 @@ def test_loader_skips_invalid_names_and_broken_plugins(monkeypatch, caplog):
     for invalid in entries[:-1]:
         assert f"Skipping GUI panel {invalid.name!r}" in caplog.text
     assert "private load failure" not in caplog.text
+
+
+async def test_launcher_files_are_revalidated_on_every_load():
+    """Updates must show without a hard reload: static files say Cache-Control: no-cache."""
+    from aiohttp.test_utils import TestClient, TestServer
+
+    app = server.create_app(AppConfig(), token="t")
+    async with TestClient(TestServer(app, shutdown_timeout=0.01)) as client:
+        for path in ("/", "/app.js", "/style.css"):
+            response = await client.get(path)
+            assert response.headers.get("Cache-Control") == "no-cache", path
+        api = await client.get("/api/panels", headers={"X-Familiar-Token": "t"})
+        assert "no-cache" not in api.headers.get("Cache-Control", "")
