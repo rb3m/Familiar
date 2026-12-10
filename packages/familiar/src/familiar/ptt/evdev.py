@@ -23,9 +23,13 @@ def evdev_module() -> Any:
 
 
 def parse_button(button: str | int, codes: Any = None) -> int:
-    codes = codes or evdev_module().ecodes
+    """A name ("BTN_BASE2") or a raw code: 302, or "302" as detection saves a code evdev has
+    no name for (virtual devices such as a split HOTAS use them)."""
     if isinstance(button, int):
         return button
+    if isinstance(button, str) and button.strip().isdecimal():
+        return int(button)
+    codes = codes or evdev_module().ecodes
     code = getattr(codes, button, None)
     if not isinstance(code, int):
         raise PluginError(f"Unknown evdev button {button!r}")

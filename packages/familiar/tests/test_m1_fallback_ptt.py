@@ -146,8 +146,11 @@ def test_evdev_filter_and_button_parsing(monkeypatch):
         assert device.closed
         assert parse_button(288, CODES) == 288
         assert parse_button("BTN_BASE3", CODES) == 294
-        with pytest.raises(PluginError, match="Unknown evdev button"):
-            parse_button("NOPE", CODES)
+        # Live 2026-12-10: a split HOTAS button with no evdev name was saved as "302".
+        assert parse_button("302", CODES) == 302
+        for bad in ("NOPE", "²"):
+            with pytest.raises(PluginError, match="Unknown evdev button"):
+                parse_button(bad, CODES)
 
     run(scenario())
 
