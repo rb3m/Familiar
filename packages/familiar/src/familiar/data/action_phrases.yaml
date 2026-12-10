@@ -23,6 +23,12 @@
     "louder": true
     "quieter": true
     "volume": true
+    "let's listen": true
+    "lets listen": true
+    "let’s listen": true
+    "continue the podcast": true
+    "back to the podcast": true
+    "resume the podcast": true
   "es":
     "pon": true
     "ponme": true
@@ -40,3 +46,8 @@
     "sube el volumen": true
     "baja el volumen": true
     "volumen": true
+    "escuchemos": true
+    "vamos a escuchar": true
+    "sigue el podcast": true
+    "continúa el podcast": true
+    "regresa al podcast": true

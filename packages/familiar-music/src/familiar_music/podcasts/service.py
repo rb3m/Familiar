@@ -53,6 +53,14 @@ class Start:
     start_s: float = 0.0
 
 
+# Questions anyone in the crew may answer; the rest is the DJ's job (ADR 0018).
+EVERYONE = frozenset({"list_podcasts", "podcast_status"})
+WAITS_FOR_SILENCE = (
+    "The episode starts the moment you stop talking: answer in one short sentence, "
+    "and don't describe it."
+)
+
+
 def spoken_date(iso: str) -> str:
     moment = datetime.fromisoformat(iso)
     return f"{moment:%B} {moment.day}, {moment.year}"
@@ -111,8 +119,15 @@ class PodcastService:
         if self.current is None:
             return ""
         state = {True: "Podcast playing", False: "Podcast paused"}[self.playing]
-        where = spoken(self._position, "s")
-        return f'{state}: {self.current.show}, "{self.current.title}" ({where} in).'
+        return f'{state}: {self.current.show}, "{self.current.title}" ({self._progress()}).'
+
+    def _progress(self):
+        """'12 minutes in of 36 minutes, 24 minutes left'; only the place if length is unknown."""
+        where = spoken(self._position, "s") + " in"
+        if not self._duration:
+            return where
+        left = spoken(max(0.0, self._duration - self._position), "s")
+        return f"{where} of {spoken(self._duration, 's')}, {left} left"
 
     def scene_context(self):
         return SceneContext("", ())
@@ -138,6 +153,11 @@ class PodcastService:
                 [],
             ),
             "list_podcasts": ("List podcast shows and their unplayed episodes", {}, []),
+            "podcast_status": (
+                "The loaded podcast episode: show, title, how far in, its length and time left",
+                {},
+                [],
+            ),
         }
         return [
             ServiceTool(
@@ -152,7 +172,7 @@ class PodcastService:
                     },
                 ),
                 partial(self._execute, name),
-                role=None if name == "list_podcasts" else "dj",
+                role=None if name in EVERYONE else "dj",
             )
             for name, (description, properties, required) in definitions.items()
         ]
@@ -164,6 +184,7 @@ class PodcastService:
             "pause_podcast": self._pause,
             "skip_podcast": self._skip,
             "list_podcasts": self._list,
+            "podcast_status": self._status,
         }
         try:
             async with self._lock:
@@ -258,6 +279,22 @@ class PodcastService:
             if not (await self.player.playback()).idle:
                 raise
 
+    async def _status(self):
+        if self.current is None:
+            return {"status": "No podcast episode is loaded"}
+        playback = None
+        with suppress(Exception):  # the last known place still answers if mpv is slow
+            playback = await self._refresh_position()
+        if playback is not None and playback.idle and (self._seen_playing or playback.ended):
+            # Ended or failed since the last poll: the poll records it (and its finish scene).
+            return {"status": "The episode has just stopped", "episode": self.current.title}
+        result = self._now_playing({True: "playing", False: "paused"}[self.playing], resumed=False)
+        result["position"] = spoken(self._position, "s")
+        if self._duration:
+            result["time_left"] = spoken(max(0.0, self._duration - self._position), "s")
+        result.pop("note", None)
+        return result
+
     async def _list(self):
         shows = [
             {"show": row.title, "unplayed": row.unplayed, "aliases": list(row.aliases)}
@@ -277,6 +314,8 @@ class PodcastService:
         }
         if resumed and self._position > 0:
             result["continuing_from"] = spoken(self._position, "s")
+        if self._speech_paused:
+            result["note"] = WAITS_FOR_SILENCE
         return result
 
     def _unplayed(self, feed_id):

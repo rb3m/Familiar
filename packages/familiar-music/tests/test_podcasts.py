@@ -623,3 +623,51 @@ async def test_player_keeps_an_end_event_that_beats_the_load_reply():
     assert player.ended == "eof"
     player._deliver({"event": "end-file", "playlist_entry_id": 6, "reason": "stop"})
     assert player.ended == "eof"  # the replaced file's event never counts
+
+
+async def test_a_start_during_a_reply_asks_the_dj_to_be_brief(store):
+    """Live 2026-12-10: a 14 s theatrical reply kept the new episode silent all along."""
+    store.add_feed("twit", parse(TWIT))
+    podcasts, _ = service(store)
+    await podcasts.speech_state(SpeechState(speaking=True))
+    result = await podcasts._execute("play_podcast", show="twit")
+    assert "one short sentence" in result["note"]
+    quiet, _ = service(store)
+    assert "note" not in await quiet._execute("play_podcast", show="twit")
+
+
+async def test_anyone_can_tell_how_long_the_episode_lasts_and_what_is_left(store):
+    """Live 2026-12-10: "How long does it last?" got "I don't know" from a strict persona."""
+    store.add_feed("twit", parse(TWIT))
+    podcasts, _ = service(store)
+    assert await podcasts._execute("podcast_status") == {"status": "No podcast episode is loaded"}
+    await podcasts._execute("play_podcast", show="twit")
+    podcasts.player.position = 750.0
+    status = await podcasts._execute("podcast_status")
+    assert status["length"] == "1 hour" and status["position"] == "12 minutes 30 seconds"
+    assert status["time_left"] == "47 minutes 30 seconds" and status["status"] == "playing"
+    assert "of 1 hour, 47 minutes 30 seconds left" in podcasts.describe()
+    roles = {tool.spec.name: tool.role for tool in podcasts.service_tools()}
+    assert roles["podcast_status"] is None
+
+
+async def test_unknown_length_still_describes_the_place(store):
+    store.add_feed("twit", parse(TWIT))
+    podcasts, _ = service(store)
+    await podcasts._execute("play_podcast", show="twit")
+    podcasts._duration, podcasts.player.duration, podcasts.player.position = None, None, 90.0
+    await podcasts._execute("podcast_status")
+    assert podcasts.describe().endswith("(1 minute 30 seconds in).")
+
+
+async def test_status_after_an_unseen_end_does_not_claim_playing(store):
+    store.add_feed("twit", parse(TWIT))
+    podcasts, _ = service(store)
+    await podcasts._execute("play_podcast", show="twit")
+    podcasts.player.position = 3000.0
+    await podcasts.poll()
+    podcasts.player.idle, podcasts.player.ended, podcasts.player.position = True, "error", None
+    status = await podcasts._execute("podcast_status")
+    assert status["status"] == "The episode has just stopped"
+    assert podcasts.current is not None  # the poll still records the stop
+    assert await podcasts.poll() is None and store.unfinished().position_s == 3000.0

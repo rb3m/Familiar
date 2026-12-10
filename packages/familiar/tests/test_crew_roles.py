@@ -474,3 +474,23 @@ async def test_chat_without_a_named_job_stays_free(tmp_path, crew):
         "It is a fine song."
     ]
     assert chat.llm.required == [(["hand_off", "now_playing", "play_music"], False)]
+
+
+async def test_a_correction_of_a_music_request_still_makes_the_dj_act(tmp_path, crew):
+    """Live 2026-12-10: "Uh, no, I mean the daily tech news show" came back as prose only."""
+    played = []
+    roles = split(crew)
+    chat = conversation(tmp_path, roles, [], tools=music_tools(played))
+    chat.speaker = roles.dj
+    chat.llm = RequiringLLM(
+        [
+            [LLMChunk(tool_call=ToolCall("p1", "play_music", {}))],
+            [LLMChunk(text="Here you go.")],
+            [LLMChunk(tool_call=ToolCall("p2", "play_music", {}))],
+            [LLMChunk(text="That one, then.")],
+        ]
+    )
+    assert await consume(chat.ask("Frieren, let's listen to TTNS")) == ["Here you go."]
+    chat.speaker = roles.dj
+    assert await consume(chat.ask("Uh, no, I mean the daily tech news show")) == ["That one, then."]
+    assert chat.llm.required[2] == (["play_music"], True)

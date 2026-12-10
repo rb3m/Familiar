@@ -154,6 +154,7 @@ class Conversation:
         self.casting = Casting()
         self._crew_reply_candidate = None
         self.banter_started: Callable[[], None] = lambda: None
+        self._last_jobs: frozenset[str] = frozenset()  # roles the last player request named
 
     def acknowledge_playback(self) -> None:
         """The voice consumer calls this only after a sentence's audio drains."""
@@ -683,7 +684,8 @@ class Conversation:
 
     def _job_specs(self, text: str, specs: list[ToolSpec]) -> list[ToolSpec]:
         """The named job's tools (own or relayed) plus hand_off; empty when no job is named."""
-        roles = action_roles(text, self.language)
+        roles = action_roles(text, self.language, self._last_jobs)
+        self._last_jobs = roles
         jobs = [spec for spec in specs if self.tools.role_of(spec.name) in roles]
         if not jobs:
             return []

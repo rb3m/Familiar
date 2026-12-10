@@ -31,6 +31,18 @@ E, which is C applied to the turns that matter.
   that role's tools (own or ADR 0027 relays) plus `hand_off`, with `require_tool`; later rounds
   get every tool and speak freely. Chat is untouched: no extra request, no added latency.
 - No `just_talk`: with a no-op allowed, a chatty model takes it and the miss stays.
+- *Amended 2026-12-10 after a live miss* ("Let's listen to TTNS", then "Uh, no, I mean the daily
+  tech news show" answered in prose, nothing played): a turn naming no job that opens as a
+  correction (`familiar/data/correction_phrases.yaml`: "I mean", "the other one"…, first six
+  words) keeps the previous player turn's job. Never with a question mark or a blocker word
+  anywhere (question words and cancellations, since speech to text drops question marks: "I
+  mean how much is left", "I mean forget it"), and never a bare "no" or "not that". Podcast requests
+  joined the phrases ("let's listen", "continue the podcast"). Show names and "next episode"
+  are deliberately not phrases: "what did you think of DTNS?" or "when does the next episode
+  come out?" must stay chat, and a match forces a tool call. Review: Codex, two rounds; left as
+  is (like every phrase since ADR 0028): a request phrase quoted inside a question still matches;
+  a correction whose content holds a blocker word ("I mean How I Built This") falls back to the
+  old, unforced turn rather than risk forcing a tool call on a question.
 
 ## Consequences
 

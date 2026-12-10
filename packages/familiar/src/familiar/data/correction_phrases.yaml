@@ -1,0 +1,53 @@
+# Openings that mark a player turn as a correction of the previous request (ADR 0028, amended
+# 2026-12-10): "Uh, no, I mean the daily tech news show" after "Let's listen to TTNS" is still
+# the previous request's job. Per language:
+# - corrections: whole words looked for in the first six words.
+# - blockers: whole words anywhere that make it a question or a cancellation instead (speech to
+#   text often drops the question mark): "I mean how much is left", "I mean forget it".
+# A question mark always blocks. Bare "no", "actually" and "not that" are left out: they also
+# cancel ("No, not that. Forget it."). Override at
+# ~/.config/familiar/data/familiar/correction_phrases.yaml; false removes a phrase.
+"en":
+  "corrections":
+    "i mean": true
+    "i meant": true
+    "the other one": true
+  "blockers":
+    "how": true
+    "what": true
+    "when": true
+    "where": true
+    "why": true
+    "who": true
+    "which": true
+    "is it": true
+    "did you": true
+    "do you": true
+    "forget it": true
+    "never mind": true
+    "nevermind": true
+    "cancel": true
+    "stop": true
+"es":
+  "corrections":
+    "me refiero": true
+    "quise decir": true
+    "quiero decir": true
+    "el otro": true
+    "la otra": true
+  "blockers":
+    "cómo": true
+    "como": true
+    "qué": true
+    "cuánto": true
+    "cuanto": true
+    "cuándo": true
+    "dónde": true
+    "por qué": true
+    "quién": true
+    "cuál": true
+    "olvídalo": true
+    "olvidalo": true
+    "déjalo": true
+    "dejalo": true
+    "cancela": true

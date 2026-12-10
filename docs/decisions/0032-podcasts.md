@@ -64,7 +64,9 @@ player driven by voice, fed by RSS feeds the Commander supplies:
   facts. The summary is made in the background when the episode starts and cached; the finish
   waits up to `summary_wait_s` for one still being written, then uses truncated notes.
 - **Tools, DJ role** (relayed by other members, ADR 0027): `play_podcast(show, insist)`,
-  `resume_podcast`, `pause_podcast`, `skip_podcast`, `list_podcasts`. Shows are matched
+  `resume_podcast`, `pause_podcast`, `skip_podcast`, `list_podcasts`, and
+  `podcast_status` (place, length, time left; like `list_podcasts`, open to the whole crew). The
+  prompt context line carries the same place, length and time left. Shows are matched
   loosely by title or alias. A show with an unfinished episode continues it.
 - **Skip stops** first (a failed stop changes nothing, for a retry), then marks the episode played
   and names the next unplayed one, so the companion can offer it; it does not start it.

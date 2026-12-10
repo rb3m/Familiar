@@ -24,7 +24,36 @@ def _pattern(phrases: list[str]) -> re.Pattern:
     return re.compile(rf"(?<!\w)(?:{words})(?!\w)")
 
 
-def action_roles(text: str, language: str) -> frozenset[str]:
-    """Roles whose job the request names, e.g. {"dj"} for "Ruslana, play some funk"."""
+# A correction says so up front ("Uh, no, I mean…"): only the opening words are checked.
+CORRECTION_WORDS = 6
+
+
+@cache
+def _correction(language: str, kind: str) -> re.Pattern | None:
+    """The language's correction openings or blockers ("corrections" / "blockers")."""
+    data = load_data("familiar", "correction_phrases").value
+    phrases = ((data.get(language) or {}).get(kind)) or {}
+    words = [phrase for phrase, on in phrases.items() if on]
+    return _pattern(words) if words else None
+
+
+def action_roles(
+    text: str, language: str, previous: frozenset[str] = frozenset()
+) -> frozenset[str]:
+    """Roles whose job the request names, e.g. {"dj"} for "Ruslana, play some funk".
+
+    A turn naming no job that opens as a correction keeps the previous turn's job:
+    "Uh, no, I mean the daily tech news show" after "Let's listen to TTNS".
+    """
     folded = text.casefold()
-    return frozenset(role for role, pattern in _patterns(language) if pattern.search(folded))
+    named = frozenset(role for role, pattern in _patterns(language) if pattern.search(folded))
+    if named or not previous or "?" in folded:
+        return named
+    blockers = _correction(language, "blockers")
+    if blockers is not None and blockers.search(folded):
+        return named  # a question or a cancellation, even without its question mark
+    correction = _correction(language, "corrections")
+    opening = " ".join(re.findall(r"\w+", folded)[:CORRECTION_WORDS])
+    if correction is not None and correction.search(opening):
+        return previous
+    return named
