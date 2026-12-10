@@ -299,6 +299,22 @@ exact context for player replies and the fallback frame for sources without the 
 Events may set `data["lean"]` to `"dj"` or `"controls"` to double that role holder's
 speaker weight without assigning the turn.
 
+API 2.6 (additive, ADR 0032): a service may implement `quiet_reason() -> str | None`; while any
+returns a reason, only critical events speak and banter waits. Services that play audio receive
+`settings["audio_focus"]`: `register(name, release)` once, `await claim(name)` before playing;
+never claim while holding a lock your own release callback takes. Events may set
+`data["scene"] = True`: with two or more crew members the turn is a crew scene on the event's
+`summary` and `facts`.
+
+API 2.7 (additive, ADR 0033) adds `familiar.interfaces.GuiPanel`. Register the class under
+`[project.entry-points."familiar.gui_panels"]` and give it a matching `name`, a display `title`
+and an `api_version`. The launcher constructs it with the app config, calls its async
+`handle(action, payload)` for JSON actions and calls its optional async `close()` on shutdown.
+Raise `PanelError(message, status)` for user-facing errors and use status `404` for unknown actions.
+`static_dir()` supplies a directory containing `panel.js`. Export `mount(container, call)`, with
+optional `onShow` and `unmount` hooks on the returned object. `call(action, payload)` authenticates
+requests on behalf of the panel. See [GUI API](gui-api.md#plugin-panels) for the route contract.
+
 ## Add a desk source or weather provider
 
 The `familiar-desk` pack has its own two extension points (ADR 0019). They live in the pack,

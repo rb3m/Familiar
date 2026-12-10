@@ -140,6 +140,7 @@ class ResearchService(CompanionService):
                 data={
                     "summary": self.masker.mask(summary),
                     "research_id": research_id,
+                    "requested": True,  # the player asked: speaks even while a podcast plays
                     "cue": True,
                     "ttl_s": self.settings["result_ttl_s"],
                     "companion_service": True,

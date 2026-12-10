@@ -227,6 +227,15 @@ class Conversation:
                 async for line in lines:
                     yield line
             return
+        if self._scene_event(event) and not self.banter_blocked():
+            said = False
+            async with aclosing(self.banter_scene(self._event_topic(event))) as lines:
+                async for line in lines:
+                    said = True
+                    yield line
+            if said:
+                return
+            # No usable scene: one companion still reacts, so the moment is not lost.
         if (
             self.memory is not None
             and "memory_episode_id" in event.data
@@ -289,17 +298,36 @@ class Conversation:
             return "pending action confirmation"
         return llm_budget_blocked(self.llm)
 
-    async def banter_scene(self) -> AsyncIterator[str]:
+    def _scene_event(self, event: GameEvent) -> bool:
+        """data["scene"] asks for a crew scene on the event (ADR 0032); one member just speaks."""
+        return bool(event.data.get("scene")) and len(self.crew.members) > 1
+
+    def _event_topic(self, event: GameEvent) -> SceneTopic:
+        self.transcript.record(
+            "event", event_kind=event.kind, priority=event.priority, summary=event.data["summary"]
+        )
+        text = event.data["summary"]
+        facts = event.data.get("facts")
+        if facts:
+            text += "\nFacts you may use: - " + "\n- ".join(facts)
+        return SceneTopic("event", event.kind, text)
+
+    async def banter_scene(self, topic: SceneTopic | None = None) -> AsyncIterator[str]:
+        """A crew scene; a given topic (a scene event) replaces the picked one.
+
+        Scene events bypass banter admission, so they do not spend its rolling-hour budget.
+        """
         reason = self.banter_blocked()
         if reason:
             logging.getLogger(__name__).debug("Skipping banter: %s", reason)
             return
         pair = self.casting.pick(self.crew, self.rng)
         scene = self.scene_context() if self.scene_context is not None else None
-        lines = await self._generate_scene(pair, scene)
+        lines = await self._generate_scene(pair, scene, topic)
         if not lines:
             return
-        self.banter_started()
+        if topic is None:
+            self.banter_started()
         self._crew_reply_candidate = None
         records = [HistoryRecord(key, "banter", text, False) for key, text in lines]
         members = {persona_id(member): member for member in self.crew.members}
@@ -367,10 +395,12 @@ class Conversation:
         )
         return (*scene.topics, *personal)
 
-    async def _generate_scene(self, pair, scene: SceneContext | None) -> list[tuple[str, str]]:
+    async def _generate_scene(
+        self, pair, scene: SceneContext | None, given: SceneTopic | None = None
+    ) -> list[tuple[str, str]]:
         excluded = []
         for _ in range(2):
-            topic = self._pick_scene_topic(scene, excluded, pair)
+            topic = given or self._pick_scene_topic(scene, excluded, pair)
             if scene is not None and topic is None:
                 return []
             excluded.append(topic)
@@ -388,7 +418,8 @@ class Conversation:
     def _scene_background(self, scene: SceneContext | None, topic: SceneTopic | None) -> str:
         if scene is None:
             situation = self.context() if self.context is not None else "desk mode"
-            return "Current situation: " + situation
+            topic_line = f"\nTopic for this scene: {topic.text}" if topic is not None else ""
+            return "Current situation: " + situation + topic_line
         lines = [f"Current situation: {scene.situation}"] if scene.situation else []
         if scene.frame:
             lines.append(f"Background (do not recite): {scene.frame}")

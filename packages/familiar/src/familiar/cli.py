@@ -15,6 +15,7 @@ from typing import Any
 from familiar.alerts import AlertKeeper
 from familiar.audio.player import Player
 from familiar.audio.recorder import Recorder
+from familiar.audio_focus import AudioFocus
 from familiar.config import AppConfig, BackendConfig, load_config, session_settings
 from familiar.conversation import Conversation
 from familiar.crew import Crew, persona_id
@@ -96,6 +97,7 @@ class _Runtime:
     active_conversation: Conversation | None = None
     session: SessionSettings | None = None
     services: list[CompanionService] = field(default_factory=list)
+    audio_focus: AudioFocus = field(default_factory=AudioFocus)
 
     def voice_for(self, name: str) -> str | None:
         persona = self.persona
@@ -143,6 +145,7 @@ class _Runtime:
             )
             self.stack.push_async_callback(conversation.aclose)
         self._music(conversation)
+        self._podcasts(conversation)
         self._desk(conversation, adapter)
         self._research(conversation)
         self._system(conversation)
@@ -166,6 +169,7 @@ class _Runtime:
                 banter=banter,
                 banter_blocked=conversation.banter_blocked,
                 desk=adapter is None,
+                quiet=self._quiet_reason,
             )
             conversation.banter_started = director.banter_started
         self.active_conversation = conversation
@@ -192,6 +196,15 @@ class _Runtime:
             conversation.actions = ActionKeeper(adapter, self.config.hands, self.language)
             conversation.actions.register(conversation.tools)
         return conversation, adapter, director
+
+    def _quiet_reason(self) -> str | None:
+        """The first service asking for silence (ADR 0032); the hook is optional."""
+        for service in self.services:
+            quiet = getattr(service, "quiet_reason", None)
+            reason = quiet() if quiet is not None else None
+            if reason:
+                return reason
+        return None
 
     @staticmethod
     def _describe(sources) -> str:
@@ -246,12 +259,20 @@ class _Runtime:
             if key not in {"enabled", "service"}
         }
         settings["taste_read"] = lambda: list(conversation.crew.dj.tastes.get("music", []))
+        settings["audio_focus"] = self.audio_focus
         if conversation.memory is not None:
             settings.update(
                 dislike_read=conversation.memory.store.music_dislikes,
                 dislike_write=conversation.memory.store.dislike_music,
             )
         self._service(conversation, self.config.music["service"], settings)
+
+    def _podcasts(self, conversation: Conversation) -> None:
+        if not self.config.podcasts.get("enabled", False):
+            return
+        settings = {key: value for key, value in self.config.podcasts.items() if key != "enabled"}
+        settings["audio_focus"] = self.audio_focus
+        self._service(conversation, "podcasts", settings)
 
     def _service(self, conversation: Conversation, name: str, settings: dict) -> None:
         try:

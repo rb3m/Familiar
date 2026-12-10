@@ -133,3 +133,12 @@ def test_fallback_settings_must_be_table(tmp_path):
     path.write_text('[tts]\nbackend = "local"\nfallback = ["gemini"]\ngemini = 42\n')
     with pytest.raises(ConfigError, match="must be a table"):
         load_config(path)
+
+
+def test_podcasts_section(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text("[podcasts]\nenabled = true\nrewind_s = 8\n")
+    assert load_config(path).podcasts == {"enabled": True, "rewind_s": 8}
+    path.write_text('[podcasts]\nenabled = "yes"\n')
+    with pytest.raises(ConfigError, match="podcasts.enabled"):
+        load_config(path)

@@ -10,7 +10,9 @@ session file the launcher edits and starts with (default `~/.config/familiar/ses
 ## Auth
 Every `/api/*` request must carry header `X-Familiar-Token: T` (EventSource: query `?token=T`).
 Requests with a wrong/missing token, or an `Origin` header that is not this server's own origin,
-get `403`. The frontend reads the token from `location.search` once and keeps it in memory.
+get `403`. The frontend reads the token from `location.search` once, keeps it in memory and in
+`sessionStorage` (so a reload of that tab works), and then removes it from the address bar.
+After boot it removes the token from the address bar before loading plugin panels.
 
 ## Errors
 Non-2xx responses have JSON `{"error": "human readable message"}`.
@@ -121,6 +123,24 @@ Non-2xx responses have JSON `{"error": "human readable message"}`.
   - `session`: Session (sent on connect and whenever it changes).
   - `ping`: `{}` every 15 s.
   On connect the server first replays the last 200 `line` events of the current/last session.
+
+## Plugin panels
+
+- `GET /api/panels` returns `{"panels": [{"name", "title"}]}` for the installed launcher panels.
+- `POST /api/panels/{name}/{action}` accepts a JSON object and returns a JSON object. Action names
+  match `^[a-z][a-z0-9_]{0,31}$`. Requests use the standard token and origin checks. The server
+  serializes actions per panel and applies a 120-second timeout. Unknown panels or actions return
+  `404`. A `PanelError` supplies its own status and message. Unexpected failures return
+  `500 {"error": "Panel action failed"}`.
+- `GET /panels/{name}/panel.js` serves the panel's JavaScript without a token. Symlinks are refused
+  anywhere within the panel's static directory.
+
+The Podcasts panel manages subscriptions while a session is running. Its `list` action returns
+`{"shows": [...]}` with each show's `id`, `title`, `aliases`, `unplayed` count and ISO 8601
+`refreshed_at` timestamp (or null). `add` accepts `{"url", "aliases"}` with optional aliases and
+returns `{"show", "newest"}`. `alias` replaces aliases for an integer `id`, `remove` deletes the
+show and its listening history by `id`, and `refresh` returns `{"results": [...]}` with an added
+count or error for each show. Feed and enclosure URLs are excluded from responses.
 
 ## Lifecycle
 The server owns at most one session subprocess (`python -m familiar voice ...`, unbuffered). It

@@ -43,6 +43,8 @@ RESEARCH_DEFAULTS = {"enabled": False}
 
 MUSIC_DEFAULTS = {"enabled": False, "service": "pear"}
 
+PODCASTS_DEFAULTS = {"enabled": False}
+
 DESK_DEFAULTS = {
     "enabled": False,
     "interval_s": 60,
@@ -91,6 +93,7 @@ class AppConfig:
     alerts: dict = field(default_factory=lambda: ALERT_DEFAULTS.copy())
     hands: dict = field(default_factory=lambda: HANDS_DEFAULTS.copy())
     music: dict = field(default_factory=lambda: MUSIC_DEFAULTS.copy())
+    podcasts: dict = field(default_factory=lambda: PODCASTS_DEFAULTS.copy())
     desk: dict = field(default_factory=lambda: DESK_DEFAULTS.copy())
     research: dict = field(default_factory=lambda: RESEARCH_DEFAULTS.copy())
     system: dict = field(default_factory=lambda: SYSTEM_DEFAULTS.copy())
@@ -320,6 +323,16 @@ def _music(data: dict) -> dict:
     return settings
 
 
+def _podcasts(data: dict) -> dict:
+    section = data.get("podcasts", {})
+    if not isinstance(section, dict):
+        raise ConfigError("[podcasts] must be a table")
+    settings = {**PODCASTS_DEFAULTS, **section}
+    if type(settings["enabled"]) is not bool:
+        raise ConfigError("podcasts.enabled must be a boolean")
+    return settings
+
+
 def _system(data: dict) -> dict:
     section = data.get("system", {})
     if not isinstance(section, dict):
@@ -465,6 +478,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         alerts=_alerts(data),
         hands=_hands(data),
         music=_music(data),
+        podcasts=_podcasts(data),
         desk=_desk(data),
         research=_research(data),
         system=_system(data),

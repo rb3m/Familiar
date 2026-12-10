@@ -1,9 +1,17 @@
 """Discover and instantiate versioned backend entry points."""
 
+import logging
+import re
 import sys
 from importlib.metadata import entry_points
+from typing import TYPE_CHECKING
 
-from familiar.interfaces import PLUGIN_API_VERSION, PluginError
+from familiar.interfaces import PLUGIN_API_VERSION, GuiPanel, PluginError
+
+if TYPE_CHECKING:
+    from familiar.config import AppConfig
+
+logger = logging.getLogger(__name__)
 
 GROUPS = {
     "keyboard": "familiar.keyboard",
@@ -13,6 +21,7 @@ GROUPS = {
     "games": "familiar.games",
     "services": "familiar.services",
     "commands": "familiar.commands",
+    "gui_panels": "familiar.gui_panels",
 }
 GROUPS["ptt"] = "familiar.ptt"
 
@@ -58,4 +67,22 @@ def command_plugins() -> list:
             result.append(plugin)
         except Exception as exc:
             print(f"Warning: skipping command {name!r}: {exc}", file=sys.stderr)
+    return result
+
+
+def gui_panels(config: "AppConfig") -> list[GuiPanel]:
+    """Discover launcher panels independently so one broken plugin can be skipped."""
+    result = []
+    for name in available("gui_panels"):
+        try:
+            if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", name) or name in {"play", "personas"}:
+                raise PluginError("Invalid or reserved panel name")
+            plugin = load_class("gui_panels", name)(config)
+            if plugin.name != name or not isinstance(plugin.title, str):
+                raise PluginError("Invalid panel name or title")
+            if not callable(getattr(plugin, "handle", None)):
+                raise PluginError("Panel must provide an action handler")
+            result.append(plugin)
+        except Exception as exc:
+            logger.warning("Skipping GUI panel %r (%s)", name, type(exc).__name__)
     return result

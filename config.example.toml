@@ -278,3 +278,17 @@ service = "blend"        # familiar.services entry point; "pear" keeps YouTube-o
 # Optional [music.endpoints] replaces individual named paths (auth, song, volume,
 # play, pause, next, queue, queue_item, like, dislike). insert_now / insert_end override queue
 # insertion constants. Prefer YAML for these API details.
+
+[podcasts]
+enabled = false          # podcast player beside the DJ (ADR 0032); needs mpv 0.38+
+# Subscribe with `familiar podcast add <rss-url> [--alias name]`; feeds live in the state DB,
+# never in this file. Defaults are in familiar_music/podcasts.yaml (override root as above).
+# rewind_s = 5            # resume this far back after someone spoke over an episode
+# refresh_s = 10800       # feed refresh interval
+# finished_margin_s = 90  # stopping this close to the end counts as finished
+# resume_offer_delay_s = 45 # the DJ mentions an unfinished episode once, this long after start
+# notes_max_chars = 3000  # show notes handed to the crew at the end of an episode
+# notes_min_chars = 1     # shorter (default: empty) notes: the crew grumbles about being bored
+# summarize_over_chars = 3000 # longer notes are summarised by local Ollama first
+# summary = { model = "gemma4:e4b", url = "http://127.0.0.1:11434", enabled = true }
+# database = "~/.local/state/familiar/podcasts/podcasts.sqlite" # default follows XDG_STATE_HOME

@@ -84,6 +84,8 @@ Backend plugin classes expose `name`, `api_version` and `capabilities` (a set of
   or `guest` (the rest of the crew in rotation, granted the event's offered tools);
   `tools` offers named autonomous tools on that one unprompted turn (other interjections stay
   tool-free). See ADR 0014, 0018.
+- A service returning a `quiet_reason()` (a podcast playing) silences everything but critical
+  events: queued and new non-critical events are dropped and banter waits (ADR 0032).
 
 Game packs may attach `event.data["flavor"]`, a list of real quote candidates with `id`, `text`,
 `speaker`, `context` and `attribution` (`verified` or `attributed`). Packs supply candidates;
@@ -228,6 +230,14 @@ Critical pauses resume only while ownership survives explicit user controls and 
 or playback changes. An external pause command issued while playback is already paused cannot
 be distinguished through Pear's state-only API. Dislikes use injected MemoryStore callbacks,
 independent of games/personas; disabled memory uses process-local taste instead.
+
+The optional `[podcasts]` service (`familiar_music.podcasts`, ADR 0032) streams episodes with
+a second mpv on its own socket and keeps subscriptions, played flags, places and Ollama
+summaries in its own SQLite file. Three generic core hooks came with it (API 2.6):
+`AudioFocus` (`familiar/audio_focus.py`, handed to services as `settings["audio_focus"]`: a
+claim pauses every other registered source, nothing resumes on its own); an optional service
+`quiet_reason()` (while any service returns a reason the Director drops non-critical events and
+banter); and `data["scene"]` events, written as a crew scene on the event's summary and facts.
 
 The optional `[desk]` service (`familiar-desk`, ADR 0016) runs only in desk sessions, never
 beside a game adapter (ADR 0022). It starts the `familiar desk-feed` helper

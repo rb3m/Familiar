@@ -450,6 +450,14 @@ class DJ:
             await self.player.pause()
         return {"status": "Music paused"}
 
+    async def yield_focus(self):
+        """Another source plays now (ADR 0032): pause, and forget any pause we'd resume later."""
+        async with self._lock:
+            self._pause_owner = None
+            current = await self.player.now_playing()
+            if current is not None and not current.paused:
+                await self.player.pause()
+
     async def resume(self):
         async with self._lock:
             self._pause_owner = None

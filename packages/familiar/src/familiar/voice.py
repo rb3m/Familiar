@@ -75,19 +75,18 @@ class VoiceSession:
         self._user_busy = False
         self.services = services or []
         self._speech_busy: set[str] = set()
-        self._speech_task: asyncio.Task | None = None
+        # One ordered chain of speech states per service: a slow player never delays another.
+        self._speech_tasks: dict[int, asyncio.Task] = {}
         self._event_kind: str | None = None
 
-    async def _notify_services(self, previous, state: SpeechState) -> None:
+    @staticmethod
+    async def _notify_service(previous, service: CompanionService, state: SpeechState) -> None:
         if previous is not None:
-            await previous
-        for service in self.services:
-            try:
-                await service.speech_state(state)
-            except Exception:
-                logging.getLogger(__name__).exception(
-                    "Service speech hook failed: %s", service.name
-                )
+            await asyncio.gather(previous, return_exceptions=True)
+        try:
+            await service.speech_state(state)
+        except Exception:
+            logging.getLogger(__name__).exception("Service speech hook failed: %s", service.name)
 
     async def _service_events(self, service: CompanionService) -> None:
         assert self.director is not None
@@ -99,10 +98,11 @@ class VoiceSession:
 
     async def _flush_speech(self) -> None:
         """Let services duck first, but never hold push-to-talk or speech on a slow player."""
-        if self._speech_task is None:
+        if not self._speech_tasks:
             return
+        pending = asyncio.gather(*self._speech_tasks.values(), return_exceptions=True)
         with suppress(TimeoutError):
-            await asyncio.wait_for(asyncio.shield(self._speech_task), SERVICE_FLUSH_S)
+            await asyncio.wait_for(asyncio.shield(pending), SERVICE_FLUSH_S)
 
     def _busy(self, reason: str, busy: bool) -> None:
         self._speech_busy.discard(reason)
@@ -115,7 +115,12 @@ class VoiceSession:
                 "critical" in self._speech_busy,
                 self._event_kind if "speaking" in self._speech_busy else None,
             )
-            self._speech_task = asyncio.create_task(self._notify_services(self._speech_task, state))
+            for service in self.services:
+                key = id(service)
+                previous = self._speech_tasks.get(key)
+                self._speech_tasks[key] = asyncio.create_task(
+                    self._notify_service(previous, service, state)
+                )
         if reason == "user":
             self._user_busy = busy
         if self.director is not None:

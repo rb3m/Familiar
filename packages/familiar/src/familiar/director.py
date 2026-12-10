@@ -48,6 +48,7 @@ class Director:
         banter: int = 0,
         banter_blocked: Callable[[], str | None] | None = None,
         desk: bool = False,
+        quiet: Callable[[], str | None] | None = None,
     ) -> None:
         self.clock = clock
         self.crew = crew
@@ -56,6 +57,8 @@ class Director:
         if crew is not None and len(crew.members) > 1 and banter > 0:
             self.banter = Budget(banter, crew)
         self.banter_blocked = banter_blocked or (lambda: None)
+        # A companion service asks for silence (e.g. a podcast playing): only critical events speak.
+        self.quiet = quiet or (lambda: None)
         self._banter_retry = clock()
         self._last_banter_skip: str | None = None
         self.enabled = settings.get("enabled", True)
@@ -98,6 +101,10 @@ class Director:
         if self.banter is not None and event.kind in {"idle", "banter"}:
             self._reset_quiet()
             _LOG.debug("Dropping idle/banter item: scene admission changed")
+            return
+        quiet = self._quiet_reason()
+        if quiet and not self._speaks_when_quiet(event):
+            _LOG.debug("Dropping %s event: %s", event.kind, quiet)
             return
         ttl = float(event.data.get("ttl_s", _TTL[event.priority]))
         now = self.clock()
@@ -176,11 +183,17 @@ class Director:
             last_queued = max(min(now, item.deadline) for item in self._queue)
             self._idle_since = max(self._idle_since, last_queued)
         self._queue = [item for item in self._queue if item.deadline > now]
+        quiet = self._quiet_reason()
+        if quiet:
+            self._queue = [item for item in self._queue if self._speaks_when_quiet(item.event)]
+            # Quiet time is not idle time: pausing a long episode must not trigger banter at once.
+            self._idle_since = now
         scene = self._take_banter(now)
         if scene is not None:
             return scene
         if (
             self.banter is None
+            and not quiet
             and self._connected
             and not self._paused
             and not self._queue
@@ -229,7 +242,19 @@ class Director:
             return "quiet gap"
         if not self.banter.available(now):
             return "rolling-hour cap"
-        return self.banter_blocked()
+        return self._quiet_reason() or self.banter_blocked()
+
+    @staticmethod
+    def _speaks_when_quiet(event: GameEvent) -> bool:
+        """Critical events, and answers to something the player asked for (data["requested"])."""
+        return event.priority == "critical" or bool(event.data.get("requested"))
+
+    def _quiet_reason(self) -> str | None:
+        try:
+            return self.quiet()
+        except Exception:
+            _LOG.debug("Quiet check failed", exc_info=True)
+            return None
 
     def banter_started(self) -> None:
         """Charge only validated scenes, immediately before playback starts."""

@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+import logging
 import os
+import re
 import secrets
 import time
 import tomllib
@@ -25,7 +27,15 @@ from familiar.config import (
 )
 from familiar.config_writer import save_ptt
 from familiar.fallback import close_backend
-from familiar.interfaces import ConfigError, Message, PluginError, read_user_data, save_user_data
+from familiar.interfaces import (
+    ConfigError,
+    GuiPanel,
+    Message,
+    PanelError,
+    PluginError,
+    read_user_data,
+    save_user_data,
+)
 from familiar.persona import (
     BUILTIN_PERSONAS_DIR,
     TRUTHFULNESS_RULES,
@@ -37,7 +47,7 @@ from familiar.persona import (
     validate_language,
     validate_persona,
 )
-from familiar.plugins import available, load, load_class
+from familiar.plugins import available, gui_panels, load, load_class
 from familiar.ptt.key import key_label, validate_key_settings
 from familiar.ptt.setup import detect, detectable_kinds
 from familiar.session_settings import (
@@ -113,6 +123,8 @@ GEMINI_VOICES = sorted(
 STATIC = Path(__file__).resolve().parent / "static"
 LOGO = STATIC / "familiar.svg"
 API = web.AppKey("api", object)
+PANEL_TIMEOUT = 120
+logger = logging.getLogger(__name__)
 
 
 def summary(persona: dict, builtin: bool, overrides_builtin: bool = False) -> dict:
@@ -707,6 +719,87 @@ class APIService:
                 self.shutdown.set()
 
 
+class PanelRoutes:
+    def __init__(self, app: web.Application, config: AppConfig) -> None:
+        self.loaded = gui_panels(config)
+        self.panels: dict[str, GuiPanel] = {}
+        self.locks: dict[str, asyncio.Lock] = {}
+        self.directories: dict[web.StaticResource, Path] = {}
+        for panel in self.loaded:
+            self.register(app, panel)
+        app.router.add_get("/api/panels", self.list)
+        app.router.add_post("/api/panels/{name}/{action}", self.dispatch)
+        app.on_cleanup.append(self.close)
+
+    def register(self, app: web.Application, panel: GuiPanel) -> None:
+        name = panel.name
+        try:
+            directory = panel.static_dir().resolve(strict=True)
+            resource = app.router.add_static(f"/panels/{name}/", directory, follow_symlinks=False)
+        except Exception as exc:
+            logger.warning("Skipping GUI panel %s (%s)", name, type(exc).__name__)
+            return
+        self.panels[name] = panel
+        self.locks[name] = asyncio.Lock()
+        self.directories[resource] = directory
+
+    @web.middleware
+    async def static_middleware(self, request: web.Request, handler: Any) -> web.StreamResponse:
+        directory = self.directories.get(request.match_info.route.resource)
+        if directory is None:
+            return await handler(request)
+        path = Path(request.match_info["filename"])
+        if path.is_absolute() or ".." in path.parts:
+            raise web.HTTPNotFound()
+        for part in path.parts:
+            directory /= part
+            if directory.is_symlink():
+                raise web.HTTPNotFound()
+        return await handler(request)
+
+    async def list(self, request: web.Request) -> web.Response:
+        return web.json_response(
+            {
+                "panels": [
+                    {"name": panel.name, "title": panel.title} for panel in self.panels.values()
+                ]
+            }
+        )
+
+    async def dispatch(self, request: web.Request) -> web.Response:
+        name = request.match_info["name"]
+        action = request.match_info["action"]
+        panel = self.panels.get(name)
+        if panel is None:
+            raise web.HTTPNotFound(reason="Unknown panel")
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", action):
+            raise web.HTTPNotFound(reason="Unknown panel action")
+        try:
+            try:
+                payload = await body(request)
+            except ConfigError as exc:
+                return web.json_response({"error": str(exc)}, status=400)
+            async with asyncio.timeout(PANEL_TIMEOUT), self.locks[name]:
+                result = await panel.handle(action, payload)
+            if not isinstance(result, dict):
+                raise TypeError("A panel action must return an object")
+            return web.json_response(result)
+        except PanelError as exc:
+            return web.json_response({"error": exc.message}, status=exc.status)
+        except Exception as exc:
+            logger.error("GUI panel %s action %s failed (%s)", name, action, type(exc).__name__)
+            return web.json_response({"error": "Panel action failed"}, status=500)
+
+    async def close(self, app: web.Application) -> None:
+        for panel in self.loaded:
+            try:
+                close = getattr(panel, "close", None)
+                if close is not None:
+                    await close()
+            except Exception as exc:
+                logger.warning("Closing GUI panel %s failed (%s)", panel.name, type(exc).__name__)
+
+
 @web.middleware
 async def middleware(request: web.Request, handler: Any) -> web.StreamResponse:
     try:
@@ -784,6 +877,8 @@ def create_app(
 
     app.router.add_get("/", index)
     app.router.add_get("/familiar.svg", logo)
+    panels = PanelRoutes(app, api.config)
+    app.middlewares.append(panels.static_middleware)
     STATIC.mkdir(exist_ok=True)
     app.router.add_static("/", STATIC)
 

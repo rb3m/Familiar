@@ -38,6 +38,8 @@ SELECTION_TOOLS = frozenset(
 )
 # Pausing stops autonomous picks until music is resumed or chosen again.
 PICKS_PAUSED = {"pause_music": True, "resume_music": False, "play_music": False}
+# Requests that start music: they take audio focus from a playing podcast first (ADR 0032).
+FOCUS_TOOLS = SELECTION_TOOLS | {"resume_music"}
 # Tools an unprompted DJ turn may use.
 AUTONOMOUS_TOOLS = frozenset({"play_music"})
 DJ_TURN = (
@@ -134,6 +136,10 @@ class MusicService:
         self._tools_lock = asyncio.Lock()
         self._available = False
         self._recovered = asyncio.Event()
+        self._focus = settings.get("audio_focus")
+        self._focus_lost = False  # a podcast took the speakers: start nothing on our own
+        if self._focus is not None:
+            self._focus.register("music", self._release_focus)
 
     def _build_player(self, settings):
         if self.index is None:
@@ -212,7 +218,34 @@ class MusicService:
             self._hint_logged = True
         return {"error": health.hint}
 
+    async def _release_focus(self):
+        """Another source (a podcast) plays now: pause, and pick nothing until asked again."""
+        async with self._tools_lock:
+            self._picks_paused = True
+            self._turn_valid = False
+            self._focus_lost = True
+            if await self._health_error():
+                return  # an unreachable player is not playing: nothing to pause
+            await self.dj.yield_focus()
+
+    async def _take_focus(self, name):
+        """A healthy player only: a request that cannot play must not stop the podcast."""
+        if self._overruled(name):
+            return {"error": "The Commander just chose the music; keep it this time"}
+        error = await self._health_error()
+        if error:
+            return error
+        if await self._focus.claim("music"):
+            return {"error": "The podcast did not pause, so the music stays off; try again"}
+        self._focus_lost = False
+        return None
+
     async def _execute(self, name, **arguments):
+        # Outside the lock: the other source's release takes its own lock, never ours.
+        if self._focus is not None and name in FOCUS_TOOLS:
+            error = await self._take_focus(name)
+            if error:
+                return error
         async with self._tools_lock:
             try:
                 error = await self._health_error()
@@ -364,7 +397,7 @@ class MusicService:
     async def _poll(self):
         self._current = await self.dj.current_track()
         self._observe_play(self._current)
-        if self._current is None:
+        if self._current is None and not self._focus_lost:
             await self.dj.top_up()
             self._current = await self.dj.current_track()
             self._observe_play(self._current)
@@ -375,7 +408,8 @@ class MusicService:
         if uri == self._last_uri:
             return None
         self._last_uri = uri
-        await self.dj.top_up()
+        if not self._focus_lost:
+            await self.dj.top_up()
         uncounted = uri in self.dj.announced or self._uncounted
         self.dj.announced.discard(uri)
         self._uncounted = False

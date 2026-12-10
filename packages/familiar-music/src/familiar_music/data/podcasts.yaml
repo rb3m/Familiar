@@ -1,0 +1,38 @@
+# Podcast player defaults (ADR 0032); override ~/.config/familiar/data/familiar_music/podcasts.yaml
+# or per key under [podcasts] in config.toml.
+# The second mpv instance streams episodes on its own IPC socket (mpv.yaml supplies the rest).
+socket_name: podcast.sock
+# Seconds rewound when an episode resumes after someone spoke over it.
+rewind_s: 5
+# Silence needed before it resumes: push-to-talk hands over to the reply with a brief gap.
+resume_grace_s: 1.0
+# Feeds are fetched at start and then every refresh_s.
+refresh_s: 10800
+fetch_timeout_s: 60
+user_agent: "Familiar podcast client"
+# Position poll while playing; the place is written at most every position_save_s.
+poll_interval_s: 2
+position_save_s: 15
+# An episode that stops within this many seconds of its end counts as finished.
+finished_margin_s: 90
+# Seconds after start before the DJ mentions an unfinished episode (once per session).
+resume_offer_delay_s: 45
+# Show notes given to the crew at the end of an episode, at most this long.
+notes_max_chars: 3000
+# Notes shorter than this (default: empty) are "nothing to comment on": the crew grumbles.
+notes_min_chars: 1
+# Longer notes are summarised by a local Ollama model when the episode starts.
+summarize_over_chars: 3000
+# At the end, wait this long for a summary still being written before using the notes.
+summary_wait_s: 30
+summary:
+  enabled: true
+  url: http://127.0.0.1:11434
+  model: gemma4:e4b
+  timeout_s: 240
+  num_ctx: 16384
+  prompt: >-
+    Summarise these podcast show notes for friends who just listened to the episode together.
+    Plain prose, at most 150 words: the main stories, opinions and memorable moments.
+    No preamble, no lists, no links.
+# database: ~/.local/state/familiar/podcasts/podcasts.sqlite  (default follows XDG_STATE_HOME)

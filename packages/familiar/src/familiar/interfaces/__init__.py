@@ -12,6 +12,7 @@ from .data import (
 from .errors import BackendError, ConfigError, PluginError
 from .game import GameAdapter
 from .llm import REQUIRE_TOOL, LLMProvider
+from .panel import GuiPanel, PanelError
 from .ptt import PushToTalk
 from .quantity import spoken
 from .service import CompanionService, SceneContext, SceneTopic, ServiceTool, SpeechState
@@ -20,7 +21,7 @@ from .tts import TextToSpeech
 from .types import AudioChunk, AudioClip, GameEvent, LLMChunk, Message, ToolCall, ToolSpec
 from .watch import Watchable, WatchSample, WatchSpec
 
-PLUGIN_API_VERSION = "2.5"
+PLUGIN_API_VERSION = "2.7"
 
 __all__ = [
     "PLUGIN_API_VERSION",
@@ -41,6 +42,8 @@ __all__ = [
     "ConfigError",
     "PluginError",
     "GameAdapter",
+    "GuiPanel",
+    "PanelError",
     "CompanionService",
     "SceneContext",
     "SceneTopic",

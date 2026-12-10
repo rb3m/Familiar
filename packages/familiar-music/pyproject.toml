@@ -18,9 +18,14 @@ familiar = { workspace = true }
 [project.entry-points."familiar.services"]
 pear = "familiar_music.service:MusicService"
 blend = "familiar_music.service:BlendMusicService"
+podcasts = "familiar_music.podcasts.service:PodcastService"
 
 [project.entry-points."familiar.commands"]
 music = "familiar_music.commands:MusicCommand"
+podcast = "familiar_music.podcasts.commands:PodcastCommand"
+
+[project.entry-points."familiar.gui_panels"]
+podcasts = "familiar_music.podcasts.panel:PodcastPanel"
 
 [build-system]
 requires = ["hatchling"]

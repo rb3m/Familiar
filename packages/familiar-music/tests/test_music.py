@@ -1751,3 +1751,86 @@ def test_scene_context_and_remark_lean():
     service._current = replace(service._current, paused=True)
     assert service.scene_context().frame == ""
     assert service.scene_context().topics[0].text == service.describe()
+
+
+async def test_audio_focus_podcast_pauses_music_and_music_claims_back():
+    """ADR 0032: a podcast pauses the music and its picks; choosing music takes focus back."""
+    from familiar.audio_focus import AudioFocus
+
+    focus = AudioFocus()
+    released = []
+
+    async def podcast_release():
+        released.append("podcasts")
+
+    focus.register("podcasts", podcast_release)
+    player = FakePlayer()
+    service = PearMusicService({"audio_focus": focus}, player=player, searcher=FakeSearch())
+    await focus.claim("podcasts")
+    assert player.current.paused and service._picks_paused
+    await service._execute("resume_music")
+    assert released == ["podcasts"] and focus.owner == "music"
+    await service._execute("now_playing")
+    assert released == ["podcasts"]  # identifying a song takes no focus
+
+
+async def test_audio_focus_release_forgets_a_speech_pause():
+    """A pause the DJ owned for speech must not resume music once a podcast holds focus."""
+    player = FakePlayer()
+    service = PearMusicService({}, player=player, searcher=FakeSearch())
+    service.dj._pause_owner = player.current.uri
+    await player.pause()
+    await service._release_focus()
+    assert service.dj._pause_owner is None and service._focus_lost
+
+
+async def test_music_that_cannot_play_leaves_the_podcast_alone():
+    from familiar.audio_focus import AudioFocus
+
+    focus = AudioFocus()
+    released = []
+
+    async def podcast_release():
+        released.append("podcasts")
+
+    focus.register("podcasts", podcast_release)
+    player = FakePlayer()
+    service = PearMusicService({"audio_focus": focus}, player=player, searcher=FakeSearch())
+
+    async def broken():
+        return Health("not running", "Start YouTube Music")
+
+    player.health = broken
+    assert "error" in await service._execute("resume_music")
+    assert released == []
+
+
+async def test_closed_youtube_music_does_not_block_a_podcast():
+    """Pear not running: nothing is playing, so releasing focus succeeds."""
+    from familiar.audio_focus import AudioFocus
+
+    focus = AudioFocus()
+    player = FakePlayer()
+
+    async def down():
+        return Health("not running", "Start YouTube Music")
+
+    player.health = down
+    PearMusicService({"audio_focus": focus}, player=player, searcher=FakeSearch())
+    assert await focus.claim("podcasts") == []
+
+
+async def test_stale_dj_turn_never_takes_focus_from_a_podcast():
+    from familiar.audio_focus import AudioFocus
+
+    focus = AudioFocus()
+    released = []
+
+    async def podcast_release():
+        released.append("podcasts")
+
+    focus.register("podcasts", podcast_release)
+    service = PearMusicService({"audio_focus": focus}, player=FakePlayer(), searcher=FakeSearch())
+    service._speaking_kind, service._turn_valid = "music_dj_turn", False
+    assert "error" in await service._execute("play_music", query="jazz", kind="genre")
+    assert released == []

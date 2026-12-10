@@ -131,3 +131,33 @@ def volume_curve(points):
     if len(curve) < 2 or not rising:
         raise ConfigError("Music volume_curve must have two or more strictly rising pairs")
     return curve
+
+
+def podcast_settings(overrides):
+    """Packaged podcast defaults, user YAML and [podcasts] keys, merged and checked."""
+    defaults = load_data("familiar_music", "podcasts").value
+    overrides = {key: value for key, value in (overrides or {}).items() if key != "audio_focus"}
+    settings = {**defaults, **overrides}
+    settings["summary"] = {**defaults["summary"], **overrides.get("summary", {})}
+    for key in ("refresh_s", "fetch_timeout_s", "poll_interval_s", "position_save_s"):
+        number(settings, key, positive=True)
+    for key in (
+        "rewind_s",
+        "finished_margin_s",
+        "resume_offer_delay_s",
+        "resume_grace_s",
+        "summary_wait_s",
+    ):
+        number(settings, key)
+    for key in ("notes_max_chars", "notes_min_chars", "summarize_over_chars"):
+        number(settings, key, integer=True)
+    summary = settings["summary"]
+    number(summary, "timeout_s", positive=True)
+    number(summary, "num_ctx", positive=True, integer=True)
+    if not isinstance(summary["enabled"], bool):
+        raise ConfigError("Podcast summary.enabled must be true or false")
+    strings = [settings["socket_name"], settings["user_agent"]]
+    strings += [summary[key] for key in ("url", "model", "prompt")]
+    if any(not isinstance(value, str) or not value.strip() for value in strings):
+        raise ConfigError("Podcast socket name, user agent and summary strings must be nonempty")
+    return settings

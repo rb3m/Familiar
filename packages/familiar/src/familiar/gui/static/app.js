@@ -1,6 +1,16 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const token = new URLSearchParams(location.search).get('token') || '';
+// The launch URL carries the token once; it is kept for this tab only (a reload must work) and
+// removed from the address bar after boot, but only if storage worked (browsers can block it).
+function tabStorage(write) {
+  try { return write(); } catch { return null; }
+}
+const token = new URLSearchParams(location.search).get('token')
+  || tabStorage(() => sessionStorage.getItem('familiar-token')) || '';
+const tokenKept = Boolean(token) && tabStorage(() => {
+  sessionStorage.setItem('familiar-token', token);
+  return sessionStorage.getItem('familiar-token') === token;
+});
 let languageNames = {};
 let englishLanguageNames = {};
 const samples = {
@@ -33,6 +43,7 @@ let lastPersonaSentence = null;
 let localVoiceTimer;
 let replayCounts = new Map();
 const lineCounts = new Map();
+const panels = new Map();
 
 async function api(path, options = {}) {
   const headers = new Headers(options.headers);
@@ -106,17 +117,77 @@ function switchView(view) {
   if (view === currentView) return;
   if (!canLeaveEditor()) return;
   if (dirty) closeEditor();
+  viewSection(currentView).hidden = true;
   currentView = view;
-  $('#play-view').hidden = view !== 'play';
-  $('#personas-view').hidden = view !== 'personas';
+  const section = viewSection(view);
+  section.hidden = false;
   for (const tab of $$('[data-view]')) {
     const active = tab.dataset.view === view;
     tab.classList.toggle('active', active);
     if (active) tab.setAttribute('aria-current', 'page');
     if (!active) tab.removeAttribute('aria-current');
   }
-  $(`#${view}-title`).setAttribute('tabindex', '-1');
-  $(`#${view}-title`).focus();
+  const heading = document.getElementById(section.getAttribute('aria-labelledby'));
+  heading.setAttribute('tabindex', '-1');
+  heading.focus();
+  showPanel(panels.get(view));
+}
+
+function viewSection(view) {
+  return panels.get(view)?.section ?? document.getElementById(`${view}-view`);
+}
+
+function panelUnavailable(panel) {
+  const notice = element('p', 'notice error', 'This panel could not be loaded.');
+  notice.setAttribute('role', 'status');
+  panel.container.replaceChildren(notice);
+}
+
+async function showPanel(panel) {
+  if (!panel) return;
+  try { await panel.hooks?.onShow?.(); }
+  catch { panelUnavailable(panel); }
+}
+
+async function unmountPanel(panel) {
+  panel.disposed = true;
+  try { await panel.hooks?.unmount?.(); }
+  catch { /* Other panels still need to clean up. */ }
+}
+
+async function loadPanel({ name, title }) {
+  const section = $('#panel-template').content.firstElementChild.cloneNode(true);
+  section.id = `panel-${name}-view`;
+  const heading = $('h1', section);
+  heading.id = `panel-${name}-title`;
+  heading.textContent = title;
+  section.setAttribute('aria-labelledby', heading.id);
+  const container = $('.panel-content', section);
+  const panel = { section, container };
+  panels.set(name, panel);
+  const tab = button(title, () => switchView(name), 'tab');
+  tab.dataset.view = name;
+  tab.setAttribute('aria-controls', section.id);
+  $('#main-nav').append(tab);
+  $('#main').append(section);
+  try {
+    const module = await import(`/panels/${name}/panel.js`);
+    if (panel.disposed) return;
+    const call = (action, payload = {}) => post(
+      `/api/panels/${name}/${encodeURIComponent(action)}`, payload,
+    );
+    panel.hooks = module.mount(container, call);
+    if (currentView === name) await showPanel(panel);
+  } catch { panelUnavailable(panel); }
+}
+
+async function loadPanels() {
+  try {
+    const data = await api('/api/panels');
+    await Promise.all(data.panels.map(loadPanel));
+  } catch {
+    toast('Could not load launcher panels.', true);
+  }
 }
 
 function personaById(id) {
@@ -1217,7 +1288,13 @@ function bindControls() {
     event.returnValue = '';
   });
   document.addEventListener('visibilitychange', pollLocalVoice);
-  window.addEventListener('pagehide', () => { source?.close(); clearTimeout(reconnectTimer); clearTimeout(localVoiceTimer); });
+  window.addEventListener('pagehide', (event) => {
+    source?.close();
+    clearTimeout(reconnectTimer);
+    clearTimeout(localVoiceTimer);
+    if (event.persisted) return;
+    for (const panel of panels.values()) unmountPanel(panel);
+  });
   window.addEventListener('pageshow', (event) => { if (event.persisted && state && !closed) connectEvents(); });
 }
 
@@ -1257,6 +1334,12 @@ async function init() {
   $('#main').inert = false;
   connectEvents();
   localVoiceTimer = setTimeout(pollLocalVoice, 10000);
+  if (tokenKept) {
+    const launchUrl = new URL(location.href);
+    launchUrl.searchParams.delete('token');
+    history.replaceState(history.state, '', launchUrl);
+  }
+  void loadPanels();
 }
 
 bindControls();

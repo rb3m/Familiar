@@ -236,6 +236,18 @@ Music ducks during speech, pauses for critical events and rare track remarks, an
 dislikes when memory is enabled. Local picks learn from what you play through or skip early;
 remarks use only facts from your tags. See `config.example.toml` for tuning and data overrides.
 
+**Podcasts** (ADR 0032): enable `[podcasts]`, install `mpv`, and subscribe with
+`familiar podcast add <rss-url> --alias twit` (all episodes but the newest start as played;
+`list`, `alias`, `remove` and `refresh` manage them). Say "play This Week in Tech": an unfinished
+episode continues, otherwise the oldest unplayed one plays. When every episode was played the DJ
+says so and replays the newest only if you insist. Pause, resume and skip (marks it played and
+starts nothing) by voice; music pauses while an episode plays, and nothing autoplays afterwards.
+While an episode plays there is no banter and other remarks are dropped; critical alerts still
+speak. Anyone speaking pauses it, and it resumes 5 s back. At the end the crew talks about it
+from the show notes (long notes are summarised by a local Ollama model if one is running), and
+the next session the DJ offers to continue an unfinished episode.
+The launcher's **Podcasts** tab lets you add and remove feeds, edit aliases, and refresh subscriptions.
+
 ### macOS launcher and push-to-talk
 
 Run `uv run familiar gui` (the macOS app installer opens this launcher by default).
