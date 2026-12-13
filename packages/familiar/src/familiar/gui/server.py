@@ -8,9 +8,12 @@ import re
 import secrets
 import time
 import tomllib
-from contextlib import suppress
+from collections.abc import AsyncIterator
+from contextlib import aclosing, suppress
 from dataclasses import asdict, replace
+from hashlib import sha256
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from aiohttp import web
@@ -28,6 +31,7 @@ from familiar.config import (
 from familiar.config_writer import save_ptt
 from familiar.fallback import close_backend
 from familiar.interfaces import (
+    AudioChunk,
     ConfigError,
     GuiPanel,
     Message,
@@ -39,6 +43,7 @@ from familiar.interfaces import (
 from familiar.persona import (
     BUILTIN_PERSONAS_DIR,
     TRUTHFULNESS_RULES,
+    Persona,
     languages,
     list_personas,
     load_persona,
@@ -62,7 +67,7 @@ from familiar.session_settings import default_path as default_session_path
 from familiar.session_settings import load as load_session
 from familiar.session_settings import save as save_session
 from familiar.session_settings import validate as validate_session
-from familiar.speech import patient_speech
+from familiar.speech import patient_speech, prepare_speech, speakable
 
 from .personas import save_persona
 from .session import SessionConflictError, SessionManager
@@ -125,7 +130,73 @@ STATIC = Path(__file__).resolve().parent / "static"
 LOGO = STATIC / "familiar.svg"
 API = web.AppKey("api", object)
 PANEL_TIMEOUT = 120
+VOICE_SAMPLE_LIMIT = 200
 logger = logging.getLogger(__name__)
+
+
+def voice_sample_dir() -> Path:
+    root = os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache"
+    return Path(root) / "familiar" / "voice-samples"
+
+
+def sample_key(*parts: object) -> str:
+    return sha256(json.dumps(parts, ensure_ascii=True).encode("utf-8")).hexdigest()
+
+
+def write_sample_cache(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(data)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def read_sample_lines(path: Path) -> dict:
+    try:
+        lines = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return {}
+    return lines if isinstance(lines, dict) else {}
+
+
+def read_sample_audio(directory: Path, key: str) -> AudioChunk | None:
+    try:
+        path = next(directory.glob(f"{key}-*.pcm"), None)
+        if path is None:
+            return None
+        rate = int(path.stem.removeprefix(f"{key}-"))
+        pcm = path.read_bytes()
+    except (OSError, ValueError):
+        return None
+    if rate > 0 and pcm and len(pcm) % 2 == 0:
+        return AudioChunk(pcm, rate)
+    return None
+
+
+def save_sample_audio(directory: Path, key: str, chunks: list[AudioChunk]) -> None:
+    rates = {chunk.sample_rate for chunk in chunks}
+    if len(rates) != 1:
+        return
+    rate = rates.pop()
+    pcm = b"".join(chunk.pcm for chunk in chunks)
+    if not pcm:
+        return
+    try:
+        write_sample_cache(directory / f"{key}-{rate}.pcm", pcm)
+        files = sorted(directory.glob("*.pcm"), key=lambda path: path.stat().st_mtime_ns)
+        for path in files[:-VOICE_SAMPLE_LIMIT]:
+            path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Could not save or trim the voice sample audio cache", exc_info=True)
+
+
+async def sample_audio_chunk(chunk: AudioChunk) -> AsyncIterator[AudioChunk]:
+    yield chunk
 
 
 def summary(persona: dict, builtin: bool, overrides_builtin: bool = False) -> dict:
@@ -466,6 +537,81 @@ class APIService:
             return [], f"Local voice server {status['state']}: {reason}"
         return sorted(status["voices"]), None
 
+    async def generate_sample_line(self, prompt: str) -> str:
+        spec = self.config.llm
+        message = Message(
+            "user",
+            "Greet the player at the start of a journey in one or two short spoken "
+            "sentences. Stay in character. Use no stage directions or name prefix.",
+        )
+        backend = load("llm", spec.backend, {**spec.settings, "temperature": 0.9})
+        try:
+            chunks = [chunk.text async for chunk in backend.stream([message], prompt, [])]
+            line = "".join(chunks).strip()
+            # Never store a line with nothing to say (empty, or only a stage direction).
+            if not speakable(line):
+                raise ValueError("The LLM returned no speakable voice sample")
+            return line
+        finally:
+            await close_backend(backend)
+
+    async def sample_line(
+        self, directory: Path, persona: Persona, language: str, text: str, new_line: bool
+    ) -> tuple[str, bool]:
+        path = directory / "lines.json"
+        key = sample_key(
+            persona.display_name,
+            persona.prompt,
+            persona.style_rules,
+            persona.truthfulness,
+            language,
+        )
+        try:
+            prompt = persona.system_prompt(language)
+            cached_line = read_sample_lines(path).get(key)
+            if not new_line and isinstance(cached_line, str) and cached_line.strip():
+                return cached_line, False
+            line = await self.generate_sample_line(prompt)
+        except Exception:
+            logger.warning("Could not generate a persona voice sample", exc_info=True)
+            return text, True
+        try:
+            lines = read_sample_lines(path)
+            lines[key] = line
+            write_sample_cache(path, json.dumps(lines, ensure_ascii=False).encode("utf-8"))
+        except OSError:
+            logger.warning("Could not save the persona voice sample line", exc_info=True)
+        return line, False
+
+    async def play_sample(
+        self, directory: Path, name: str, voice: str, language: str, spoken: str
+    ) -> bool:
+        key = sample_key(name, voice, language, spoken)
+        hit = read_sample_audio(directory, key)
+
+        async def synthesize() -> AsyncIterator[AudioChunk]:
+            backend = load("tts", name, self.spec(name).settings)
+            chunks = []
+            try:
+                async for chunk in backend.synthesize(spoken, voice, language):
+                    chunks.append(chunk)
+                    yield chunk
+            finally:
+                await close_backend(backend)
+            save_sample_audio(directory, key, chunks)
+
+        player = Player()
+        try:
+            # Patient: a sample may wait for the voice server's model to load.
+            with patient_speech():
+                source = synthesize() if hit is None else sample_audio_chunk(hit)
+                async with aclosing(source) as audio:
+                    await player.play(audio)
+                await player.wait_idle()
+        finally:
+            await player.aclose()
+        return hit is not None
+
     async def test_voice(self, request: web.Request) -> web.Response:
         data = await body(request)
         name = data.get("backend")
@@ -477,18 +623,27 @@ class APIService:
         text = data.get("text", "Hello! I'm your Familiar companion.")
         if not isinstance(text, str) or not text.strip():
             raise ConfigError("text must be a non-empty string")
+        persona = None
+        if "persona" in data:
+            fields = validate_persona(data["persona"])
+            persona = Persona(**{key: fields[key] for key in Persona.__dataclass_fields__})
+        voice, language, sample = data["voice"], data["language"], text
+        directory = voice_sample_dir()
         async with self._audio_lock:
-            backend = load("tts", name, self.spec(name).settings)
-            player = Player()
-            try:
-                # Patient: a sample may wait for the voice server's model to load.
-                with patient_speech():
-                    await player.play(backend.synthesize(text, data["voice"], data["language"]))
-                    await player.wait_idle()
-            finally:
-                await player.aclose()
-                await close_backend(backend)
-        return web.json_response({"ok": True})
+            spoken, fallback = text, False
+            if persona is not None:
+                text, fallback = await self.sample_line(
+                    directory, persona, language, text, data.get("new_line") is True
+                )
+                # The registered classes declare capabilities without opening a TTS client.
+                spoken = prepare_speech(
+                    text, persona.respellings(language), load_class("tts", name)
+                )
+            if not spoken:
+                # Only a stage direction: speak the fixed sample instead of nothing.
+                text, spoken, fallback = sample, sample, True
+            cached = await self.play_sample(directory, name, voice, language, spoken)
+        return web.json_response({"ok": True, "text": text, "fallback": fallback, "cached": cached})
 
     def settings_defaults(self) -> dict:
         return {

@@ -102,7 +102,8 @@ url = "http://voice-server.local:8765"   # token from FAMILIAR_VOICE_TOKEN
 ```
 
 Personas name a server voice per language (`voices: {local: sarah, elevenlabs: ...}`); the
-GUI persona editor lists the server's voices in a Local column.
+GUI persona editor lists the server's voices in a Local column. Each ▶ plays a cached,
+in-character greeting in that row's language, so you hear a voice before choosing it.
 The GUI shows the server's state in a card above the ElevenLabs meter, and underlines each
 spoken sentence in the colour of the backend that voiced it (green local, blue ElevenLabs,
 amber Gemini). On macOS, Local Network privacy blocks Familiar.app from LAN hosts ("No route

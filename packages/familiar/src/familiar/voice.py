@@ -28,8 +28,7 @@ from familiar.interfaces import (
     TextToSpeech,
 )
 from familiar.persona import Persona
-from familiar.respell import respell
-from familiar.speech import PATIENT_SPEECH, looks_like_call, speakable
+from familiar.speech import PATIENT_SPEECH, looks_like_call, prepare_speech
 from familiar.transcript import TranscriptLog
 
 # Longest wait for companion services (e.g. music ducking) before audio or recording starts.
@@ -254,9 +253,9 @@ class VoiceSession:
                         logging.getLogger(__name__).warning(
                             "%s wrote a tool call as text (not spoken): %s", label, sentence
                         )
-                    # Respell first: "*net*"-style keys need the asterisks that speakable drops.
-                    spoken = speakable(
-                        respell(sentence, self.conversation.speaker.respellings(self.language)),
+                    spoken = prepare_speech(
+                        sentence,
+                        self.conversation.speaker.respellings(self.language),
                         self.tts,
                     )
                     if not spoken:

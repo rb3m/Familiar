@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import signal
 import sys
 from dataclasses import asdict
@@ -15,8 +16,8 @@ from familiar.config import AppConfig, BackendConfig, load_config
 from familiar.gui import server
 from familiar.gui.personas import save_persona
 from familiar.gui.session import SessionConflictError, SessionManager
-from familiar.interfaces import ConfigError
-from familiar.persona import list_personas, load_persona, validate_persona
+from familiar.interfaces import AudioChunk, ConfigError
+from familiar.persona import Persona, list_personas, load_persona, validate_persona
 from familiar.session_settings import SessionSettings
 from familiar.speech import PATIENT_SPEECH
 
@@ -276,36 +277,213 @@ async def test_voices_and_quota(client, monkeypatch):
     assert data["elevenlabs"] == [] and data["elevenlabs_error"] == "offline"
 
 
-@pytest.mark.asyncio
-async def test_voice_sample(client, monkeypatch):
-    called = []
+@pytest.fixture
+def sample_backends(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    state = SimpleNamespace(
+        directory=tmp_path / "familiar" / "voice-samples",
+        loads=[],
+        prompts=[],
+        synthesized=[],
+        played=[],
+        closed=[],
+        reply="Welcome aboard!",
+        llm_error=None,
+        tts_error=None,
+        audio=[AudioChunk(b"\x01\x00", 24000), AudioChunk(b"\x02\x00", 24000)],
+    )
 
-    class TTS:
-        def synthesize(self, text, voice, language):
-            called.append((text, voice, language))
-            return "audio"
+    class LLM:
+        async def stream(self, messages, prompt, tools):
+            state.prompts.append((messages, prompt, tools))
+            if state.llm_error:
+                raise state.llm_error
+            yield SimpleNamespace(text=f"  {state.reply}  ")
 
         async def aclose(self):
-            called.append("tts closed")
+            state.closed.append("llm")
+
+    class TTS:
+        async def synthesize(self, text, voice, language):
+            state.synthesized.append((text, voice, language))
+            for chunk in state.audio:
+                yield chunk
+            if state.tts_error:
+                raise state.tts_error
+
+        async def aclose(self):
+            state.closed.append("tts")
 
     class Player:
         async def play(self, audio):
-            assert audio == "audio"
+            state.played.append([chunk async for chunk in audio])
 
         async def wait_idle(self):
             pass
 
         async def aclose(self):
-            called.append("player closed")
+            state.closed.append("player")
 
-    monkeypatch.setattr(server, "load", lambda *args: TTS())
+    def load(kind, name, settings):
+        state.loads.append((kind, name, settings))
+        return {"llm": LLM, "tts": TTS}[kind]()
+
+    monkeypatch.setattr(server, "load", load)
     monkeypatch.setattr(server, "Player", Player)
+    return state
+
+
+async def voice_sample(client, **changes):
+    response = await client.post(
+        "/api/voices/test", json={"backend": "gemini", "voice": "Kore", "language": "en", **changes}
+    )
+    assert response.status == 200
+    return await response.json()
+
+
+@pytest.mark.asyncio
+async def test_voice_sample(client, sample_backends):
+    first = await voice_sample(client)
+    assert first == {
+        "ok": True,
+        "text": "Hello! I'm your Familiar companion.",
+        "fallback": False,
+        "cached": False,
+    }
+    second = await voice_sample(client)
+    assert second == {**first, "cached": True}
+    assert sample_backends.synthesized == [(first["text"], "Kore", "en")]
+    assert [kind for kind, _, _ in sample_backends.loads] == ["tts"]
+    pcm = b"".join(chunk.pcm for chunk in sample_backends.audio)
+    assert sample_backends.played == [sample_backends.audio, [AudioChunk(pcm, 24000)]]
+    assert sample_backends.closed == ["tts", "player", "player"]
+
+
+@pytest.mark.asyncio
+async def test_persona_sample_reuses_line_for_two_voices_after_restart(client, sample_backends):
+    current = persona()
+    current["prompt"] = "Speak like an old sailor."
+    current["style_rules"] = ["Keep greetings short."]
+    current["languages"]["es"] = {"voices": {"gemini": "Kore", "local": "sarah"}}
+    sample_backends.reply = "¡A bordo!"
+    first = await voice_sample(client, persona=current, language="es")
+    config = client.server.app[server.API].config
+    restarted = DirectClient(server.create_app(config, token="secret"))
+    second = await voice_sample(
+        restarted, persona=current, backend="local", voice="sarah", language="es"
+    )
+    assert first == second == {"ok": True, "text": "¡A bordo!", "fallback": False, "cached": False}
+    assert await voice_sample(restarted, persona=current, language="es") == {
+        **first,
+        "cached": True,
+    }
+    [(messages, prompt, tools)] = sample_backends.prompts
+    assert prompt == Persona(**validate_persona(current)).system_prompt("es")
+    assert [message.role for message in messages] == ["user"]
+    assert tools == []
+    assert sample_backends.loads[0] == (
+        "llm",
+        config.llm.backend,
+        {**config.llm.settings, "temperature": 0.9},
+    )
+    assert sample_backends.synthesized == [
+        ("¡A bordo!", "Kore", "es"),
+        ("¡A bordo!", "sarah", "es"),
+    ]
+    assert sample_backends.closed.count("llm") == 1
+
+
+@pytest.mark.asyncio
+async def test_persona_sample_new_line_replaces_stored_line(client, sample_backends):
+    current = persona()
+    first = await voice_sample(client, persona=current)
+    sample_backends.reply = "Ready to go?"
+    fresh = await voice_sample(client, persona=current, new_line=True)
+    assert fresh == {**first, "text": "Ready to go?"}
+    assert await voice_sample(client, persona=current) == {**fresh, "cached": True}
+    assert len(sample_backends.prompts) == 2
+    assert sample_backends.closed.count("llm") == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("llm_error", [RuntimeError("offline"), None], ids=["offline", "empty"])
+async def test_persona_sample_uses_fixed_fallback(client, sample_backends, llm_error):
+    sample_backends.llm_error = llm_error
+    sample_backends.reply = ""
+    current = persona()
+    first = await voice_sample(client, persona=current, text="Fixed sample.")
+    assert first == {"ok": True, "text": "Fixed sample.", "fallback": True, "cached": False}
+    assert sample_backends.synthesized == [("Fixed sample.", "Kore", "en")]
+    assert sample_backends.closed.count("llm") == 1
+    assert not (sample_backends.directory / "lines.json").exists()
+    sample_backends.llm_error = None
+    sample_backends.reply = "I'm back."
+    assert await voice_sample(client, persona=current) == {
+        **first,
+        "text": "I'm back.",
+        "fallback": False,
+    }
+
+
+@pytest.mark.asyncio
+async def test_persona_sample_respells_before_stripping_markup(client, sample_backends):
+    current = persona()
+    current["languages"]["en"]["spoken"] = {"*net*": "nyet"}
+    sample_backends.reply = "[sighs] *net*, let's go."
+    result = await voice_sample(client, persona=current)
+    assert result["text"] == "[sighs] *net*, let's go."
+    assert sample_backends.synthesized == [("nyet, let's go.", "Kore", "en")]
+
+
+@pytest.mark.asyncio
+async def test_persona_sample_with_only_a_stage_direction_plays_fixed_text(client, sample_backends):
+    sample_backends.reply = "*She waves.*"
+    result = await voice_sample(client, persona=persona(), text="Hello there.")
+    assert result == {"ok": True, "text": "Hello there.", "fallback": True, "cached": False}
+    assert sample_backends.synthesized == [("Hello there.", "Kore", "en")]
+    assert not (sample_backends.directory / "lines.json").exists()
+
+
+@pytest.mark.asyncio
+async def test_invalid_persona_sample_returns_400(client, sample_backends):
+    response = await client.post(
+        "/api/voices/test",
+        json=dict(
+            backend="gemini", voice="Kore", language="en", persona={**persona(), "prompt": ""}
+        ),
+    )
+    assert response.status == 400
+    assert await response.json() == {"error": "Persona prompt must be a non-empty string"}
+    assert sample_backends.loads == []
+
+
+@pytest.mark.asyncio
+async def test_voice_sample_audio_cache_trims_oldest(client, sample_backends):
+    directory = sample_backends.directory
+    directory.mkdir(parents=True)
+    limit = server.VOICE_SAMPLE_LIMIT
+    for index in range(limit):
+        path = directory / f"{index:064x}-24000.pcm"
+        path.write_bytes(b"\x01\x00")
+        os.utime(path, (index + 1, index + 1))
+    await voice_sample(client)
+    assert len(list(directory.glob("*.pcm"))) == limit
+    assert not (directory / f"{0:064x}-24000.pcm").exists()
+    assert (directory / f"{1:064x}-24000.pcm").exists()
+    assert (await voice_sample(client))["cached"] is True
+
+
+@pytest.mark.asyncio
+async def test_failed_voice_synthesis_leaves_no_audio_cache(client, sample_backends):
+    sample_backends.tts_error = RuntimeError("stream broke")
     response = await client.post(
         "/api/voices/test", json=dict(backend="gemini", voice="Kore", language="en")
     )
-    assert response.status == 200
-    assert called[0][1:] == ("Kore", "en")
-    assert len(called) == 3
+    assert response.status == 500
+    assert list(sample_backends.directory.glob("*")) == []
+    assert sample_backends.closed == ["tts", "player"]
+    sample_backends.tts_error = None
+    assert (await voice_sample(client))["cached"] is False
 
 
 @pytest.mark.asyncio
@@ -834,13 +1012,14 @@ async def test_voices_lists_local_server_voices(client, monkeypatch, status, loc
 
 
 @pytest.mark.asyncio
-async def test_local_voice_sample_waits_patiently(client, monkeypatch):
+async def test_local_voice_sample_waits_patiently(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     seen = []
 
     class TTS:
         async def synthesize(self, text, voice, language):
             seen.append((voice, language, PATIENT_SPEECH.get()))
-            yield b""
+            yield AudioChunk(b"\x01\x00", 24000)
 
         async def aclose(self):
             pass

@@ -90,11 +90,21 @@ Non-2xx responses have JSON `{"error": "human readable message"}`.
   null, "local_error": str | null}`. `local` comes from the voice server's `/v1/status`
   (cached 10 s, as `/api/local-voice`); `null` when no `local` TTS backend is configured,
   `[]` plus `local_error` when the server can't be asked. The persona editor shows a Local
-  column when `local` is not null or the persona already names a local voice.
+  column when `local` is not null or the persona already names a local voice. Each enabled
+  language row can preview its voices and request a new in-character line.
 - `POST /api/voices/test` body `{"backend": "elevenlabs" | "gemini" | "local", "voice":
-  "id-or-name", "language": "en", "text": "optional sample"}` → speaks the sample on this
-  machine; `200 {"ok": true}`. Samples are patient speech, so a local sample waits for the
-  voice server's model to load.
+  "id-or-name", "language": "en", "text": "optional sample", "persona": {...}, "new_line": true}`.
+  With a persona, the LLM writes a greeting in the selected language using the editor's current
+  values, including unsaved edits. Invalid personas return `400`. The line is reused across voices
+  and restarts for the same name, prompt, style rules, truthfulness, and language. Set `new_line`
+  to `true` to replace it. Omit `persona` to speak `text` directly. If generation fails, the
+  supplied `text` plays with `fallback: true`.
+  `200 {"ok": true, "text": "line as written", "fallback": false, "cached": false}`.
+  Playback uses this machine's speakers and waits for a local model to load when needed.
+  The disk cache in `$XDG_CACHE_HOME/familiar/voice-samples` (default
+  `~/.cache/familiar/voice-samples`) stores the generated lines and up to 200 audio files.
+  `cached: true` means the audio matched the backend, voice, language, and spoken text and
+  played without a TTS request.
 - `GET /api/session/settings` → the launcher's saved selections. With no session file: derived
   defaults (`200 {"version": 3, "game", "crew": [config persona], "language", "carrier",
   "dj": [config persona], "banter": 2, "stereo": false, "seats": {"<carrier>": 0.0}, "problems": []}`). With a valid

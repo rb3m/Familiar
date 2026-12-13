@@ -821,28 +821,54 @@ function renderVoiceRows(languages) {
     const enabled = element('input');
     enabled.type = 'checkbox';
     enabled.checked = Object.hasOwn(languages, id);
-    label.append(enabled, document.createTextNode(languageNames[id] || state.languages.find((item) => item.id === id)?.name || id));
+    const languageName = languageNames[id] || state.languages.find((item) => item.id === id)?.name || id;
+    label.append(enabled, document.createTextNode(languageName));
     const fields = element('div', 'voice-fields');
+    const preview = element('div', 'voice-preview');
+    const line = element('span', 'muted');
+    line.lang = id;
+    line.setAttribute('role', 'status');
+    line.hidden = true;
+    let previewing = false;
+    async function playSample(input, newLine = false) {
+      const voice = input?.value.trim();
+      if (!voice) throw new Error('Choose or enter a voice first.');
+      const result = await post('/api/voices/test', {
+        backend: input.dataset.backend, voice, language: id, text: samples[id] || samples.en,
+        persona: collectPersona(), new_line: newLine,
+      });
+      showMessage(line, `“${result.text}”`);
+      toast(result.fallback ? 'The LLM was unavailable. The fixed sample played.' : 'Voice sample played on this machine.');
+    }
+    async function previewSample(control, input, newLine = false) {
+      previewing = true;
+      updateEnabled();
+      try { await busy(control, () => playSample(input, newLine)); }
+      finally { previewing = false; updateEnabled(); }
+    }
     for (const backend of backends) {
       const group = element('div', 'voice-control');
       const voiceLabel = element('label', '', backendNames.get(backend));
       const input = voiceInput(backend, languages[id]?.voices?.[backend], id);
       input.dataset.backend = backend;
       voiceLabel.append(input);
-      const test = button('▶', () => busy(test, async () => {
-        if (!input.value.trim()) throw new Error('Choose or enter a voice first.');
-        await post('/api/voices/test', { backend, voice: input.value.trim(), language: id, text: samples[id] || samples.en });
-        toast('Voice sample played on this machine.');
-      }));
-      test.setAttribute('aria-label', `Test ${backendNames.get(backend)} voice in ${languageNames[id] || id}`);
+      const test = button('▶', () => previewSample(test, input));
+      test.setAttribute('aria-label', `Test ${backendNames.get(backend)} voice in ${languageName}`);
       group.append(voiceLabel, test);
       fields.append(group);
     }
+    const refresh = button('New line', () => {
+      const firstVoice = $$('[data-backend]', fields).find((input) => input.value.trim());
+      return previewSample(refresh, firstVoice, true);
+    }, 'subtle');
+    refresh.setAttribute('aria-label', `Play a new sample line in ${languageName}`);
+    preview.append(line, refresh);
     function updateEnabled() {
-      for (const input of $$('input, select, button', fields)) input.disabled = !enabled.checked;
+      for (const input of $$('[data-backend]', fields)) input.disabled = !enabled.checked;
+      for (const control of $$('button', row)) control.disabled = !enabled.checked || previewing;
     }
     enabled.addEventListener('change', updateEnabled);
-    row.append(label, fields);
+    row.append(label, fields, preview);
     updateEnabled();
     root.append(row);
   }

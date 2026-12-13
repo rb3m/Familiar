@@ -8,6 +8,7 @@ from functools import cache
 from typing import Any
 
 from familiar.interfaces import load_data
+from familiar.respell import respell
 
 PATIENT_SPEECH: ContextVar[bool] = ContextVar("patient_speech", default=False)
 
@@ -100,6 +101,11 @@ def speakable(text: str, backend: Any = None) -> str:
         spoken = REPEATED_PUNCT.sub("", SPACE_BEFORE_PUNCT.sub(r"\1", spoken))
         spoken = ORPHAN_LEAD.sub("", spoken.replace("*", ""))
     return spoken.strip()
+
+
+def prepare_speech(text: str, respellings: dict[str, str], backend: Any) -> str:
+    """Respell before stripping markup so keys such as *net* still match."""
+    return speakable(respell(text, respellings), backend)
 
 
 def _call_end(text: str, start: int) -> int:

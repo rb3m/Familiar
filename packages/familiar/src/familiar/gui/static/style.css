@@ -927,6 +927,20 @@ output {
   gap:12px;
 }
 
+.voice-preview {
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:8px 12px;
+  font-size:12px;
+  overflow-wrap:anywhere;
+}
+
+.voice-preview button {
+  padding:4px 8px;
+  font-size:inherit;
+}
+
 .hook-extra {
   display:grid;
   grid-template-columns:1fr auto;
