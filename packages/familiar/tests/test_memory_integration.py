@@ -56,6 +56,7 @@ async def test_player_context_only_and_recall_recorded_when_consumed(store, tmp_
     assert MEMORY_HEADER in llm.calls[-1][1]
     recall = memory.maybe_recall(event(arrival=True))
     assert store.latest_recall() is None  # submission/selection does not count
+    llm.text = "That jam on the interstate lasted forever."  # a repeat would be dropped
     async with aclosing(conversation.interject(recall)) as source:
         assert await anext(source)
         assert store.latest_recall() is None  # consumer has not yet voiced the yielded sentence

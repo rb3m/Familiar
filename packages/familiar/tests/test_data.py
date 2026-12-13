@@ -159,7 +159,14 @@ def test_language_names_and_persona(persona):
 
 
 @pytest.mark.parametrize(
-    "value", [[], {"en": "English"}, {"bad-code": {"name": "Bad", "native": "Bad"}}]
+    "value",
+    [
+        [],
+        {"en": "English"},
+        {"bad-code": {"name": "Bad", "native": "Bad"}},
+        {"en": {"scripts": "latin"}},
+        {"en": {"scripts": ["latin", ""]}},
+    ],
 )
 def test_bad_language_data(value):
     save_user_data("familiar", "languages", value)

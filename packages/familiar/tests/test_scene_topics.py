@@ -1,5 +1,6 @@
 """Scene cooldowns, optional source composition and prompt isolation."""
 
+import json
 import random
 from dataclasses import replace
 from types import SimpleNamespace
@@ -179,16 +180,42 @@ async def test_banter_openings_are_attributed_to_each_speaker(tmp_path, crew):
     assert "frieren: Do not open lines with: ancient trees remember" in prompt
 
 
-async def test_streamed_event_repetition_is_not_rejected(tmp_path, crew):
+async def test_streamed_event_repetition_is_dropped_unspoken(tmp_path, crew):
     conversation = chat(tmp_path, crew)
     conversation.language = "en"
     conversation._record_message(Message("assistant", "Quiet forests hold ancient secrets."))
     conversation.llm = LLM([[LLMChunk("Quiet forests hold ancient secrets.")]])
     cue = replace(event(), data={"speaker": "controls", "summary": "A grounded event."})
-    assert [line async for line in conversation.interject(cue)] == [
+    assert [line async for line in conversation.interject(cue)] == []
+    assert len(conversation.llm.requests) == 1
+    assert [record.text for record in conversation.records if record.kind == "assistant"] == [
         "Quiet forests hold ancient secrets."
     ]
-    assert len(conversation.llm.requests) == 1
+    rows = [json.loads(line) for line in conversation.transcript.path.read_text().splitlines()]
+    assert [row["kind"] for row in rows if row["kind"] != "event"][-1] == "repeat_dropped"
+
+
+async def test_copied_sentence_of_another_speaker_is_cut_and_the_rest_spoken(tmp_path, crew):
+    conversation = chat(tmp_path, crew)
+    conversation.language = "en"
+    copied = "Blood and drama in Bloodborne Cave, sixteen metres to the northwest!"
+    conversation.records.append(HistoryRecord("frieren", "assistant", copied, True))
+    conversation._note_line("A dark tomb waits there. " + copied)
+    conversation.llm = LLM([[LLMChunk(copied + " That fight barely scratched us.")]])
+    cue = replace(event(), data={"speaker": "controls", "summary": "Survived a tough fight."})
+    assert [line async for line in conversation.interject(cue)] == [
+        "That fight barely scratched us."
+    ]
+    assert conversation.records[-1].text.strip() == "That fight barely scratched us."
+
+
+async def test_short_sentences_may_recur(tmp_path, crew):
+    conversation = chat(tmp_path, crew)
+    conversation.language = "en"
+    conversation._record_message(Message("assistant", "Another clean win."))
+    conversation.llm = LLM([[LLMChunk("Another clean win.")]])
+    cue = replace(event(), data={"speaker": "controls", "summary": "A grounded event."})
+    assert [line async for line in conversation.interject(cue)] == ["Another clean win."]
 
 
 def test_openings_only_use_last_eight_speaker_lines():

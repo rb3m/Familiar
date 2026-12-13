@@ -56,3 +56,9 @@ class SentenceSplitter:
         remainder = self._buffer.strip()
         self._buffer = ""
         return remainder or None
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split finished text the same way streamed replies are split."""
+    splitter = SentenceSplitter()
+    return [*splitter.feed(text), *filter(None, [splitter.flush()])]

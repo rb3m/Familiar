@@ -24,9 +24,14 @@ def validate_language(code: object, entry: object) -> None:
     for key in ("name", "native"):
         if not isinstance(entry.get(key), str) or not entry[key].strip():
             raise ConfigError(f"Language {code!r} {key} must be a non-empty string")
+    scripts = entry.get("scripts", [])
+    if not isinstance(scripts, list) or not all(
+        isinstance(script, str) and script.strip() for script in scripts
+    ):
+        raise ConfigError(f"Language {code!r} scripts must be a list of script names")
 
 
-def languages() -> dict[str, dict[str, str]]:
+def languages() -> dict[str, dict]:
     """Read and validate the packaged language catalog and user changes."""
     dataset = load_data("familiar", "languages")
     try:
@@ -41,6 +46,12 @@ def languages() -> dict[str, dict[str, str]]:
 
 def language_names() -> dict[str, str]:
     return {code: entry["name"] for code, entry in languages().items()}
+
+
+def language_scripts(code: str) -> frozenset[str]:
+    """Scripts the language is written in; empty when the catalog doesn't say."""
+    entry = languages().get(code, {})
+    return frozenset(script.strip().casefold() for script in entry.get("scripts", []))
 
 
 # How loosely a persona may treat facts. Practical information is always exact: a companion

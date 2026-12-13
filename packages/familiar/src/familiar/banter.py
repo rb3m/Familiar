@@ -2,7 +2,9 @@
 
 import random
 import re
+import unicodedata
 from collections import deque
+from collections.abc import Collection
 from itertools import permutations
 
 from familiar.crew import Crew, all_aliases, persona_id
@@ -18,6 +20,7 @@ TUNING = {
     "retry_s": 30.0,
     "scene_transcript_records": 12,
     "duplicate_window_s": 2700,
+    "repeat_min_words": 4,  # shorter reply sentences ("Otra victoria.") may recur
 }
 
 
@@ -169,6 +172,20 @@ def opening_avoidance(records, speaker: str) -> str:
     if not avoid:
         return ""
     return "Do not open lines with: " + "; ".join(avoid)
+
+
+def letter_script(char: str) -> str:
+    """The script of a letter: the first word of its Unicode name ("latin", "cyrillic")."""
+    return re.split(r"[ -]", unicodedata.name(char, "unknown"), maxsplit=1)[0].casefold()
+
+
+def foreign_script(text: str, scripts: Collection[str]) -> bool:
+    """Whether most letters are outside the session language's scripts (none given: never)."""
+    letters = [char for char in speakable(text) if char.isalpha()]
+    if not scripts or not letters:
+        return False
+    foreign = sum(letter_script(char) not in scripts for char in letters)
+    return foreign * 2 > len(letters)
 
 
 def near_duplicate(candidate: frozenset[str], previous: frozenset[str]) -> bool:

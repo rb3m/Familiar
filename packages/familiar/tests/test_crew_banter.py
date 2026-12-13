@@ -8,7 +8,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
-from familiar.banter import Budget, Casting, limits, parse_scene
+from familiar.banter import Budget, Casting, foreign_script, limits, parse_scene
 from familiar.conversation import Conversation
 from familiar.crew import Crew
 from familiar.director import Director
@@ -201,7 +201,7 @@ async def test_one_tool_free_call_prompt_and_memory_provenance(tmp_path, crew):
     assert len(conversation.llm.requests) == 1
     _, system, tools = conversation.llm.requests[0]
     assert not tools
-    assert "session language es" in system and "Fuel: 10 L" in system
+    assert "in Spanish" in system and "Fuel: 10 L" in system
     assert "Initiator: mira; partner: frieren" in system
     assert all(record.kind == "banter" and record.heard for record in conversation.records)
     records = [json.loads(line) for line in conversation.transcript.path.read_text().splitlines()]
@@ -236,6 +236,30 @@ async def test_malformed_and_tools_do_not_charge(tmp_path, crew):
     conversation.llm = LLM([[LLMChunk(tool_call=ToolCall("x", "act_move", {}))]])
     assert not [line async for line in conversation.banter_scene()]
     assert not started
+
+
+@pytest.mark.parametrize(
+    ("text", "scripts", "foreign"),
+    [
+        ("Эта темнота создана для трагедий, **боже мой**.", {"latin"}, True),
+        ("¡Qué noche, **боже мой**, tan larga y aburrida!", {"latin"}, False),
+        ("Эта темнота создана для трагедий.", set(), False),
+        ("今日はいい天気ですね、カズマ。", {"cjk", "hiragana", "katakana"}, False),
+        ("What a lovely day.", {"cjk", "hiragana", "katakana"}, True),
+        ("...!", {"latin"}, False),
+    ],
+)
+def test_foreign_script(text, scripts, foreign):
+    assert foreign_script(text, scripts) is foreign
+
+
+async def test_scene_with_a_line_in_another_language_is_dropped(tmp_path, crew):
+    output = "mira: Эта темнота создана для великих трагедий.\nfrieren: Solo es de noche."
+    conversation = chat(tmp_path, crew, output)
+    started = []
+    conversation.banter_started = lambda: started.append(True)
+    assert not [line async for line in conversation.banter_scene()]
+    assert not started and not conversation.records
 
 
 async def test_pending_confirmation_and_backend_budget_prevent_call(tmp_path, crew):

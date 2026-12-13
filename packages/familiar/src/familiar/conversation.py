@@ -15,6 +15,7 @@ from familiar.banter import (
     TUNING,
     Casting,
     content_words,
+    foreign_script,
     near_duplicate,
     opening_avoidance,
     parse_scene,
@@ -43,8 +44,8 @@ from familiar.interfaces import (
 )
 from familiar.memory import MemoryKeeper
 from familiar.memory.keeper import CREW_REPLY_WINDOW
-from familiar.persona import Persona
-from familiar.pipeline.sentences import SentenceSplitter
+from familiar.persona import Persona, language_names, language_scripts
+from familiar.pipeline.sentences import SentenceSplitter, split_sentences
 from familiar.speech import MARKUP_RULE
 from familiar.tools import ToolRegistry, validate_arguments
 from familiar.topics import TopicPicker
@@ -361,11 +362,12 @@ class Conversation:
                 )
 
     def _note_line(self, text: str) -> None:
+        """Remember each line and each of its sentences, so a copied sentence is caught too."""
         self._prune_lines()
         now = self.clock()
-        self._recent_lines.extend(
-            (now, content_words(line)) for line in text.splitlines() if line.strip()
-        )
+        lines = [line for line in text.splitlines() if line.strip()]
+        pieces = [*lines, *(sentence for line in lines for sentence in split_sentences(line))]
+        self._recent_lines.extend((now, content_words(piece)) for piece in pieces)
 
     def _prune_lines(self) -> None:
         cutoff = self.clock() - TUNING["duplicate_window_s"]
@@ -380,6 +382,13 @@ class Conversation:
             for candidate in candidates
             for _, previous in self._recent_lines
         )
+
+    def _repeated_sentence(self, sentence: str) -> bool:
+        """A reply sentence copying a recent line, its own or another speaker's."""
+        candidate = content_words(sentence)
+        if len(candidate) < TUNING["repeat_min_words"]:
+            return False
+        return self._repeats([("", sentence)])
 
     def _scene_topics(self, scene: SceneContext, pair=()) -> tuple[SceneTopic, ...]:
         """Shared topics plus the speaking pair's own (all members' when no pair is given)."""
@@ -432,8 +441,11 @@ class Conversation:
     async def _scene_attempt(self, pair, scene, topic) -> list[tuple[str, str]]:
         renderer = DefaultHistoryRenderer()
         situation = self._scene_background(scene, topic)
+        language = language_names().get(self.language, self.language)
         prompt = (
-            f"Write a short crew banter scene in session language {self.language}.\n"
+            f"Write a short crew banter scene in {language}. Every line must be in {language}; "
+            "a crew member's catchphrase from another language may appear as a single word or "
+            "short phrase, never a whole line.\n"
             f"Initiator: {pair[0]}; partner: {pair[1]}. Both must speak. "
             "A third crew member may join for at most one line.\n"
             "Output ONLY 2-4 short spoken lines, aiming for 2-3, each as "
@@ -470,6 +482,10 @@ class Conversation:
         extras = [speaker for speaker, _ in lines if speaker not in pair]
         if not lines or not set(pair).issubset(speakers) or len(extras) > 1:
             logging.getLogger(__name__).debug("Dropping malformed banter scene")
+            return []
+        scripts = language_scripts(self.language)
+        if any(foreign_script(text, scripts) for _, text in lines):
+            logging.getLogger(__name__).debug("Dropping banter scene not in %s", language)
             return []
         return lines
 
@@ -838,8 +854,9 @@ class Conversation:
         return self.llm.stream(messages, system, tools)
 
     async def _stream_sentences(
-        self, system, tools, calls, fragments, require_tool: bool = False
+        self, system, tools, calls, fragments, dropped, require_tool: bool = False
     ) -> AsyncIterator[str]:
+        """Yield clean sentences; ones repeating a recent line go to ``dropped`` unspoken."""
         prompt, messages = self.renderer.render(
             self.records, self.speaker, self.crew, self.language, self.game
         )
@@ -855,9 +872,13 @@ class Conversation:
                     reading, batch = await self._read_sentences(chunks, splitter, fragments, calls)
                     pending.extend(batch)
                     continue
-                sentence = self._clean_sentence(pending.popleft(), first)
+                raw = pending.popleft()
+                sentence = self._clean_sentence(raw, first)
                 first = False
                 if not sentence:
+                    continue
+                if self._repeated_sentence(sentence):
+                    dropped.append(raw)
                     continue
                 yield sentence
 
@@ -865,10 +886,11 @@ class Conversation:
         self, system: str, tools: list, calls: list, require_tool: bool = False
     ) -> AsyncIterator[str]:
         fragments: list[str] = []
+        dropped: list[str] = []
         completed = False
         heard = True
         try:
-            source = self._stream_sentences(system, tools, calls, fragments, require_tool)
+            source = self._stream_sentences(system, tools, calls, fragments, dropped, require_tool)
             async with aclosing(source) as sentences:
                 async for sentence in sentences:
                     before = self._playback_acks
@@ -878,10 +900,14 @@ class Conversation:
                     self._note_heard(sentence_heard)
             completed = True
         finally:
-            self._finish_round(fragments, calls, completed, heard)
+            self._finish_round(fragments, calls, completed, heard, dropped)
 
-    def _finish_round(self, fragments, calls, completed: bool, heard: bool) -> None:
-        text = strip_history_labels(self.crew.strip_prefix("".join(fragments), self.language))
+    def _finish_round(self, fragments, calls, completed: bool, heard: bool, dropped=()) -> None:
+        raw = self._without_repeats("".join(fragments), dropped)
+        text = strip_history_labels(self.crew.strip_prefix(raw, self.language))
+        if dropped and not text.strip() and not calls:
+            self._remember_many([])
+            return
         self._log_line(text, completed and heard)
         if text or calls:
             # Defer trimming until results have been attached to their calls.
@@ -896,6 +922,17 @@ class Conversation:
         self._remember_many(
             [self._tool_result(call, {"error": "Response interrupted"}) for call in calls]
         )
+
+    def _without_repeats(self, raw: str, dropped) -> str:
+        """Cut unspoken repeats out of the reply, so history keeps only what was said."""
+        for sentence in dropped:
+            raw = raw.replace(sentence, "", 1)
+        if dropped:
+            logging.getLogger(__name__).debug("Dropped repeated reply sentences: %s", dropped)
+            self.transcript.record(
+                "repeat_dropped", speaker_id=persona_id(self.speaker), text=" ".join(dropped)
+            )
+        return raw
 
     def _note_heard(self, heard: bool) -> None:
         if heard:

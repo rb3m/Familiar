@@ -1,12 +1,17 @@
 # Packaged languages defaults.
 # Override at ~/.config/familiar/data/familiar/languages.yaml
 # with only the keys you change.
+# scripts: Unicode scripts the language is written in (first word of a letter's Unicode
+# name, lowercased). Banter lines mostly in other scripts are dropped. Omit to skip the check.
 en:
   name: English
   native: English
+  scripts: [latin]
 es:
   name: Spanish
   native: Español
+  scripts: [latin]
 ja:
   name: Japanese
   native: 日本語
+  scripts: [cjk, hiragana, katakana]

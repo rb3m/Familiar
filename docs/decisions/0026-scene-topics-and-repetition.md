@@ -52,7 +52,8 @@ Option 2.
   (first three words of their last lines; any opening used twice is a tic) are listed as "do not
   open with". A generated scene with a line that repeats or nearly repeats (content-word Jaccard
   ≥ 0.6) a line from the last 45 minutes is rejected, retried once with a different topic, then
-  skipped. Remarks are streamed, so they get the opening list but no rejection.
+  skipped. Remarks are streamed, so they get the opening list but no rejection (since ADR 0035,
+  repeated sentences are dropped one by one).
 - **Dropped sentences.** A sentence whose audio is missing or much shorter than its text
   predicts is logged as a warning, to find the drop next time.
 
