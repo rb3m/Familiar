@@ -62,6 +62,7 @@ from familiar.session_settings import default_path as default_session_path
 from familiar.session_settings import load as load_session
 from familiar.session_settings import save as save_session
 from familiar.session_settings import validate as validate_session
+from familiar.speech import patient_speech
 
 from .personas import save_persona
 from .session import SessionConflictError, SessionManager
@@ -290,7 +291,11 @@ class APIService:
                 return {"state": "unauthorized"}
             response.raise_for_status()
             data = response.json()
-            return {"state": data["state"], "leases": data["leases"]}
+            return {
+                "state": data["state"],
+                "leases": data["leases"],
+                "voices": data.get("voices", []),
+            }
 
     async def get_local_voice(self, request: web.Request) -> web.Response:
         return web.json_response(await self.local_voice())
@@ -440,15 +445,32 @@ class APIService:
         finally:
             if backend is not None:
                 await close_backend(backend)
+        local, local_error = await self.local_voices()
         return web.json_response(
-            {"gemini": GEMINI_VOICES, "elevenlabs": voices, "elevenlabs_error": error}
+            {
+                "gemini": GEMINI_VOICES,
+                "elevenlabs": voices,
+                "elevenlabs_error": error,
+                "local": local,
+                "local_error": local_error,
+            }
         )
+
+    async def local_voices(self) -> tuple[list[str] | None, str | None]:
+        """The voice server's voice ids; None when no local backend is configured."""
+        status = await self.local_voice()
+        if status is None:
+            return None, None
+        if "voices" not in status:
+            reason = status.get("error") or status["state"]
+            return [], f"Local voice server {status['state']}: {reason}"
+        return sorted(status["voices"]), None
 
     async def test_voice(self, request: web.Request) -> web.Response:
         data = await body(request)
         name = data.get("backend")
-        if name not in ("gemini", "elevenlabs"):
-            raise ConfigError("backend must be gemini or elevenlabs")
+        if name not in ("gemini", "elevenlabs", "local"):
+            raise ConfigError("backend must be gemini, elevenlabs or local")
         for key in ("voice", "language"):
             if not isinstance(data.get(key), str) or not data[key]:
                 raise ConfigError(f"{key} must be a non-empty string")
@@ -459,8 +481,10 @@ class APIService:
             backend = load("tts", name, self.spec(name).settings)
             player = Player()
             try:
-                await player.play(backend.synthesize(text, data["voice"], data["language"]))
-                await player.wait_idle()
+                # Patient: a sample may wait for the voice server's model to load.
+                with patient_speech():
+                    await player.play(backend.synthesize(text, data["voice"], data["language"]))
+                    await player.wait_idle()
             finally:
                 await player.aclose()
                 await close_backend(backend)

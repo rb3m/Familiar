@@ -27,6 +27,8 @@ let choices = { game: null, crew: [], carrier: '', dj: '', language: '', banter:
 let saveTimer;
 let saveFailed = false;
 let voices = null;
+const backendNames = new Map([['local', 'Local'], ['elevenlabs', 'ElevenLabs'], ['gemini', 'Gemini']]);
+const voicePlaceholders = new Map([['local', 'Server voice ID'], ['elevenlabs', 'ElevenLabs voice ID'], ['gemini', 'Voice name']]);
 let voicesError = '';
 let editor = null;
 let dirty = false;
@@ -552,7 +554,7 @@ function tagVoice(name) {
   const { sentence, heading } = lastPersonaSentence;
   sentence.dataset.voice = name;
   if (Array.from(heading.querySelectorAll('.voice-label')).some((label) => label.dataset.voice === name)) return;
-  const label = element('span', 'voice-label', new Map([['local', 'Local'], ['elevenlabs', 'ElevenLabs'], ['gemini', 'Gemini']]).get(name) || name);
+  const label = element('span', 'voice-label', backendNames.get(name) || name);
   label.dataset.voice = name;
   heading.append(label);
 }
@@ -758,46 +760,57 @@ function addElevenLabsOptions(select, options, language) {
   }
 }
 
+function textVoiceInput(backend, value) {
+  const input = element('input');
+  input.type = 'text';
+  input.value = value || '';
+  input.placeholder = voicePlaceholders.get(backend);
+  return input;
+}
+
+// Each backend's catalog as {id, name}; Gemini and local voices serve every language.
+function voiceOptions(backend) {
+  if (backend === 'elevenlabs') return voices.elevenlabs;
+  return (voices[backend] || []).map((name) => ({ id: name, name }));
+}
+
 function voiceInput(backend, value, language) {
-  if (!voices) {
-    const input = element('input');
-    input.type = 'text';
-    input.value = value || '';
-    input.placeholder = backend === 'gemini' ? 'Voice name' : 'Voice ID';
+  if (!voices) return textVoiceInput(backend, value);
+  // An unavailable catalog still needs an editable voice ID.
+  if (voices[`${backend}_error`]) {
+    const input = textVoiceInput(backend, value);
+    input.setAttribute('list', `${backend}-voices`);
     return input;
   }
   const select = element('select');
   select.add(new Option('Choose a voice…', ''));
-  const options = backend === 'gemini' ? voices.gemini.map((name) => ({ id: name, name })) : voices.elevenlabs;
-  if (backend === 'gemini') {
-    // Gemini voices are all multilingual: the same list serves every language.
-    for (const voice of options) select.add(new Option(voice.name, voice.id));
-  }
-  if (backend !== 'gemini') addElevenLabsOptions(select, options, language);
+  const options = voiceOptions(backend);
+  if (backend === 'elevenlabs') addElevenLabsOptions(select, options, language);
+  if (backend !== 'elevenlabs') for (const voice of options) select.add(new Option(voice.name, voice.id));
   if (value && !options.some((voice) => voice.id === value)) select.add(new Option(`${value} (current)`, value));
   select.value = value || '';
-  // An unavailable ElevenLabs catalog still needs an editable voice ID.
-  if (backend === 'elevenlabs' && voices.elevenlabs_error) {
-    const input = element('input');
-    input.type = 'text';
-    input.value = value || '';
-    input.placeholder = 'ElevenLabs voice ID';
-    input.setAttribute('list', 'elevenlabs-voices');
-    return input;
-  }
   return select;
+}
+
+// Local appears when a voice server is configured or a persona already names a local voice.
+function voiceBackends(languages) {
+  const named = Object.values(languages).some((settings) => settings?.voices?.local);
+  const local = voices?.local != null || named;
+  return local ? ['local', 'gemini', 'elevenlabs'] : ['gemini', 'elevenlabs'];
 }
 
 function renderVoiceRows(languages) {
   const root = $('#language-rows');
   root.replaceChildren();
-  const notice = voicesError || voices?.elevenlabs_error || '';
+  const notice = [voicesError, voices?.local_error, voices?.elevenlabs_error].filter(Boolean).join(' ');
   showMessage($('#voices-notice'), notice ? `${notice} You can enter voice names or IDs manually where the catalog is unavailable.` : '');
-  $('#elevenlabs-voices')?.remove();
-  if (voices?.elevenlabs_error) {
+  const backends = voiceBackends(languages);
+  for (const backend of backends) {
+    $(`#${backend}-voices`)?.remove();
+    if (!voices?.[`${backend}_error`]) continue;
     const list = element('datalist');
-    list.id = 'elevenlabs-voices';
-    for (const voice of voices.elevenlabs) list.append(new Option(voiceLabel(voice), voice.id));
+    list.id = `${backend}-voices`;
+    for (const voice of voiceOptions(backend)) list.append(new Option(backend === 'elevenlabs' ? voiceLabel(voice) : voice.name, voice.id));
     root.append(list);
   }
   const languageIds = [...new Set([...state.languages.map((item) => item.id), ...Object.keys(languages)])];
@@ -810,9 +823,9 @@ function renderVoiceRows(languages) {
     enabled.checked = Object.hasOwn(languages, id);
     label.append(enabled, document.createTextNode(languageNames[id] || state.languages.find((item) => item.id === id)?.name || id));
     const fields = element('div', 'voice-fields');
-    for (const backend of ['gemini', 'elevenlabs']) {
+    for (const backend of backends) {
       const group = element('div', 'voice-control');
-      const voiceLabel = element('label', '', backend === 'gemini' ? 'Gemini' : 'ElevenLabs');
+      const voiceLabel = element('label', '', backendNames.get(backend));
       const input = voiceInput(backend, languages[id]?.voices?.[backend], id);
       input.dataset.backend = backend;
       voiceLabel.append(input);
@@ -821,7 +834,7 @@ function renderVoiceRows(languages) {
         await post('/api/voices/test', { backend, voice: input.value.trim(), language: id, text: samples[id] || samples.en });
         toast('Voice sample played on this machine.');
       }));
-      test.setAttribute('aria-label', `Test ${backend === 'gemini' ? 'Gemini' : 'ElevenLabs'} voice in ${languageNames[id] || id}`);
+      test.setAttribute('aria-label', `Test ${backendNames.get(backend)} voice in ${languageNames[id] || id}`);
       group.append(voiceLabel, test);
       fields.append(group);
     }

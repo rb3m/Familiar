@@ -18,6 +18,7 @@ from familiar.gui.session import SessionConflictError, SessionManager
 from familiar.interfaces import ConfigError
 from familiar.persona import list_personas, load_persona, validate_persona
 from familiar.session_settings import SessionSettings
+from familiar.speech import PATIENT_SPEECH
 
 
 def persona(persona_id="custom"):
@@ -772,7 +773,7 @@ async def test_local_voice_status(client, monkeypatch, result):
             raise httpx.ConnectError("No route to host", request=request)
         if result == "unauthorized":
             return httpx.Response(401)
-        return httpx.Response(200, json={"state": result, "leases": 2})
+        return httpx.Response(200, json={"state": result, "leases": 2, "voices": ["sarah"]})
 
     monkeypatch.setattr(server, "make_client", make_client)
     statuses = await asyncio.gather(api.local_voice(), api.local_voice())
@@ -787,7 +788,7 @@ async def test_local_voice_status(client, monkeypatch, result):
     }.get(result, result)
     assert status["state"] == expected
     if result in {"ready", "loading", "idle", "stopping", "failed"}:
-        assert status == {"state": result, "leases": 2}
+        assert status == {"state": result, "leases": 2, "voices": ["sarah"]}
     assert len(calls) == (0 if result == "missing" else 1)
     if result == "missing":
         assert status["error"] == "FAMILIAR_VOICE_TOKEN is not set"
@@ -796,6 +797,76 @@ async def test_local_voice_status(client, monkeypatch, result):
     api._local_voice_at -= 11
     await api.local_voice()
     assert len(calls) == (0 if result == "missing" else 2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "local", "error"),
+    [
+        (None, None, None),
+        (
+            {"state": "idle", "leases": 0, "voices": ["sakuya", "marichka"]},
+            ["marichka", "sakuya"],
+            None,
+        ),
+        (
+            {"state": "unreachable", "error": "No route"},
+            [],
+            "Local voice server unreachable: No route",
+        ),
+        ({"state": "unauthorized"}, [], "Local voice server unauthorized: unauthorized"),
+    ],
+)
+async def test_voices_lists_local_server_voices(client, monkeypatch, status, local, error):
+    api = client.server.app[server.API]
+
+    async def local_voice():
+        return status
+
+    monkeypatch.setattr(api, "local_voice", local_voice)
+
+    def offline(*args):
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(server, "load", offline)
+    data = await (await client.get("/api/voices")).json()
+    assert data["local"] == local and data["local_error"] == error
+
+
+@pytest.mark.asyncio
+async def test_local_voice_sample_waits_patiently(client, monkeypatch):
+    seen = []
+
+    class TTS:
+        async def synthesize(self, text, voice, language):
+            seen.append((voice, language, PATIENT_SPEECH.get()))
+            yield b""
+
+        async def aclose(self):
+            pass
+
+    class Player:
+        async def play(self, audio):
+            async for _ in audio:
+                pass
+
+        async def wait_idle(self):
+            pass
+
+        async def aclose(self):
+            pass
+
+    monkeypatch.setattr(server, "load", lambda kind, name, settings: TTS())
+    monkeypatch.setattr(server, "Player", Player)
+    response = await client.post(
+        "/api/voices/test", json=dict(backend="local", voice="sarah", language="es")
+    )
+    assert response.status == 200
+    assert seen == [("sarah", "es", True)]
+    response = await client.post(
+        "/api/voices/test", json=dict(backend="piper", voice="x", language="es")
+    )
+    assert response.status == 400
 
 
 @pytest.mark.asyncio

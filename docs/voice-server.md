@@ -95,7 +95,8 @@ Settings live in `[tts.local]`: `url`, `token_env` (default `FAMILIAR_VOICE_TOKE
   once. With `FAMILIAR_VOICE_MARKERS=1` (the GUI sets it), the voice loop prints
   `[voice] <backend>` after each spoken sentence. `FallbackTTS.last_backend` names the backend
   that produced it. The GUI hides these lines and colours the sentence. Its `GET /api/local-voice`
-  proxies `/v1/status` (cached 10 s) for the status card, with extra states `unreachable`,
+  proxies `/v1/status` (cached 10 s) for the status card and the persona editor's Local voice
+  list, with extra states `unreachable`,
   `unauthorized` and `unconfigured`.
 - **macOS clients** reach the server through `packaging/macos/install-voice-tunnel.sh`: a
   launchd daemon (running as the user) that keeps `ssh -L 127.0.0.1:8766 -> server:8765` open,

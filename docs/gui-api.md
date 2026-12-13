@@ -86,10 +86,15 @@ Non-2xx responses have JSON `{"error": "human readable message"}`.
   Draft voices: Gemini names outside the known list become "Kore"; ElevenLabs is always null
   (the LLM cannot know the user's voice library).
 - `GET /api/voices` → `{"gemini": ["Achernar", "Kore", ...30 names], "elevenlabs":
-  [{"id", "name", "labels": {...}}] , "elevenlabs_error": str | null}`.
-- `POST /api/voices/test` body `{"backend": "elevenlabs" | "gemini", "voice": "id-or-name",
-  "language": "en", "text": "optional sample"}` → speaks the sample on this machine;
-  `200 {"ok": true}`.
+  [{"id", "name", "labels": {...}}] , "elevenlabs_error": str | null, "local": [voice ids] |
+  null, "local_error": str | null}`. `local` comes from the voice server's `/v1/status`
+  (cached 10 s, as `/api/local-voice`); `null` when no `local` TTS backend is configured,
+  `[]` plus `local_error` when the server can't be asked. The persona editor shows a Local
+  column when `local` is not null or the persona already names a local voice.
+- `POST /api/voices/test` body `{"backend": "elevenlabs" | "gemini" | "local", "voice":
+  "id-or-name", "language": "en", "text": "optional sample"}` → speaks the sample on this
+  machine; `200 {"ok": true}`. Samples are patient speech, so a local sample waits for the
+  voice server's model to load.
 - `GET /api/session/settings` → the launcher's saved selections. With no session file: derived
   defaults (`200 {"version": 3, "game", "crew": [config persona], "language", "carrier",
   "dj": [config persona], "banter": 2, "stereo": false, "seats": {"<carrier>": 0.0}, "problems": []}`). With a valid
