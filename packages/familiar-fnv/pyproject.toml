@@ -1,0 +1,24 @@
+[project]
+name = "familiar-fnv"
+version = "0.1.0"
+description = "Fallout: New Vegas telemetry and companion commentary adapter for Familiar."
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+dependencies = ["familiar>=0.1.0,<1.0.0", "pyyaml>=6.0.2"]
+
+[tool.uv.sources]
+familiar = { workspace = true }
+
+[project.entry-points."familiar.games"]
+fnv = "familiar_fnv.adapter:FnvAdapter"
+
+[project.entry-points."familiar.commands"]
+fnv-install = "familiar_fnv.commands:FnvInstall"
+fnv-probe = "familiar_fnv.commands:FnvProbe"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/familiar_fnv"]

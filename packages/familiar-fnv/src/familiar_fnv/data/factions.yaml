@@ -1,0 +1,29 @@
+# Fallout: New Vegas reputation tiers and companion alignment stance.
+# GetReputationPct returns 0.0..1.0 fractions, mapped to tiers 0..3 using pct_thresholds.
+# Override in ~/.config/familiar/data/familiar_fnv/factions.yaml.
+pct_thresholds: [0.15, 0.50, 0.85]
+
+# Matrix key: "<fame_tier>:<infamy_tier>" where each tier is 0..3.
+tiers:
+  "0:0": { label: Neutral, stance: neutral }
+  "1:0": { label: Accepted, stance: love }
+  "2:0": { label: Liked, stance: love }
+  "3:0": { label: Idolized, stance: love }
+  "0:1": { label: Shunned, stance: hate }
+  "0:2": { label: Hated, stance: hate }
+  "0:3": { label: Vilified, stance: hate }
+  "1:1": { label: Mixed, stance: mixed }
+  "2:1": { label: Smiling Troublemaker, stance: love }
+  "3:1": { label: Good-Natured Rascal, stance: love }
+  "1:2": { label: Sneering Punk, stance: hate }
+  "1:3": { label: Merciful Thug, stance: hate }
+  "2:2": { label: Unpredictable, stance: mixed }
+  "3:2": { label: Dark Hero, stance: mixed }
+  "2:3": { label: Soft-Hearted Devil, stance: mixed }
+  "3:3": { label: Wild Child, stance: mixed }
+
+stance_guidance:
+  love: "They love the Courier; speak warmly of them and back them up."
+  hate: "They hate the Courier; distrust them, trash-talk them, and treat them as enemies."
+  mixed: "Complicated history with the Courier; wary and opinionated."
+  neutral: "No strong standing yet."

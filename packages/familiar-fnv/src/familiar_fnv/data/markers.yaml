@@ -1,0 +1,27 @@
+# Override in ~/.config/familiar/data/familiar_fnv/markers.yaml.
+markers_filename: familiar_markers.txt
+units_per_meter: 70.0
+nearby_radius_m: 400.0
+whereabouts_radius_m: 400.0
+arrival_radius_m: 45.0
+marker_cooldown_s: 180.0
+static_form_type: 32
+marker_base_form_id: 16
+
+# https://geckwiki.com/index.php/GetMapMarkerType
+marker_types:
+  0: landmark
+  1: city
+  2: settlement
+  3: encampment
+  4: natural landmark
+  5: cave
+  6: factory
+  7: memorial
+  8: military
+  9: office
+  10: town ruins
+  11: urban ruins
+  12: sewer ruins
+  13: metro
+  14: vault

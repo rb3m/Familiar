@@ -1,0 +1,37 @@
+# Factual profiles of Fallout: New Vegas companions (no prescribed opinions;
+# each Familiar persona forms its own view of them).
+# Override in ~/.config/familiar/data/familiar_fnv/companions.yaml.
+companions:
+  "Boone":
+    full_name: Craig Boone
+    role: "Former NCR 1st Recon sniper; quiet, lethal at long range, hates Caesar's Legion."
+  "Craig Boone":
+    full_name: Craig Boone
+    role: "Former NCR 1st Recon sniper; quiet, lethal at long range, hates Caesar's Legion."
+  "ED-E":
+    full_name: ED-E
+    role: "Repaired Enclave eyebot from Primm; communicates in beeps and boosts radar/sensors."
+  "Veronica":
+    full_name: Veronica Santangelo
+    role: "Brotherhood of Steel scribe with a power fist; upbeat, curious, loves dresses."
+  "Cass":
+    full_name: Rose of Sharon Cassidy
+    role: "Outspoken caravan owner with a shotgun and a fondness for whiskey."
+  "Rose of Sharon Cassidy":
+    full_name: Rose of Sharon Cassidy
+    role: "Outspoken caravan owner with a shotgun and a fondness for whiskey."
+  "Arcade Gannon":
+    full_name: Arcade Gannon
+    role: "Sardonic Followers of the Apocalypse doctor with a sharp mind and plasma weapon."
+  "Raul":
+    full_name: Raul Tejada
+    role: "Sarcastic pre-war ghoul mechanic and former vaquero gunslinger."
+  "Raul Tejada":
+    full_name: Raul Tejada
+    role: "Sarcastic pre-war ghoul mechanic and former vaquero gunslinger."
+  "Lily":
+    full_name: Lily Bowen
+    role: "Nightkin grandmother carrying a vertibird-blade bumper sword; fiercely protective."
+  "Rex":
+    full_name: Rex
+    role: "Cyberdog formerly belonging to the King in Freeside; spots loot and charges enemies."

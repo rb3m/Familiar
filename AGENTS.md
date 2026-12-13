@@ -9,7 +9,7 @@ behind `typing.Protocol` interfaces, chosen in `config.toml`; personas are YAML 
 API tier) is the first backend; others plug in via entry points.
 
 ## Current step
-- Live OK: KSP, ETS2 recall/stereo, Elite, DJ blend, podcasts on Linux (pause/resume around speech, no banter, end-of-episode comments; ADR 0032), Mac desk, M1 voice server (ADR 0029; Mac app via SSH tunnel, ADR 0030; Linux direct, first audio 0.9 s). Awaiting live: local voice in a full session, scene topics (ADR 0026), research, topics, system health, desk weather, desk-feed remarks, controls/DJ split + guest picks, **M5** SCS keys, callbacks, Elite hand-off.
+- Live OK: KSP, ETS2 recall/stereo, Elite + ATS/ETS2 **M5** keys, DJ blend/split + guest picks, crew callbacks, podcasts on Linux (pause/resume around speech, no banter, end-of-episode comments; ADR 0032), Mac desk, M1 voice server (ADR 0029; Mac app via SSH tunnel, ADR 0030; Linux direct, first audio 0.9 s; full session OK). Awaiting live: Fallout: New Vegas (`familiar-fnv`, ADR 0034), scene topics (ADR 0026), research, topics, system health, desk weather, desk-feed remarks, Elite hand-off.
 - Next: live checks above; tune `JAM_*` (`familiar_scs/events.py`), `SOLAR_NOON_HOUR` (`geo.py`), recall gate (`memory/keeper.py`); Touch Portal, KWin focus; M7 Vic2 adapter.
 - Known: 429s park a model 15 min, then `fallback_api_key_env`. GUI needs non-terminal PTT; several `[[ptt.bindings]]` OR together, evdev waits for re-plug (ADR 0031). Key presses go to the focused window (guard: fresh, unpaused telemetry).
 
@@ -38,6 +38,7 @@ API tier) is the first backend; others plug in via entry points.
 - `packages/familiar-scs/`: ATS/ETS2 adapters, commands, data and `knowledge/<game>/` packs.
 - `packages/familiar-ksp/`: KSP kRPC telemetry, events, quotes and probe/record commands.
 - `packages/familiar-elite/`: Elite journal/status, events, `.binds` writer (`elite-bindings`), hands.
+- `packages/familiar-fnv/`: Fallout: New Vegas JIP LN NVSE telemetry bridge (`fnv-install`, `fnv-probe`), events, commentary (ADR 0034).
 - `packages/familiar-desk/`: `desk-feed` helper, source and weather-provider plugins, `desk` service.
 - `packages/familiar-research/`: `research` service (agy lookups), `research check`.
 - `packages/familiar-system/`: `system` service (health lookups, alerts), `system sensors`.

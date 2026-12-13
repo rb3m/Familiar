@@ -1,0 +1,44 @@
+# Fallout: New Vegas skills and their governing S.P.E.C.I.A.L. attributes.
+# Override in ~/.config/familiar/data/familiar_fnv/skills.yaml.
+skills:
+  Barter:
+    special: Charisma
+    role: "Better buy/sell prices and trade dialogue checks."
+  EnergyWeapons:
+    label: Energy Weapons
+    special: Perception
+    role: "Damage and accuracy with laser and plasma weapons."
+  Explosives:
+    special: Perception
+    role: "Grenades, mines, missile launchers, and disarming traps."
+  Guns:
+    special: Agility
+    role: "Damage and accuracy with ballistic rifles, pistols, and shotguns."
+  Lockpick:
+    special: Perception
+    role: "Opening locked doors and safes (thresholds at 25, 50, 75, 100)."
+  Medicine:
+    special: Intelligence
+    role: "Stronger stimpaks, healing items, and medical dialogue checks."
+  MeleeWeapons:
+    label: Melee Weapons
+    special: Strength
+    role: "Damage with blades, clubs, and super sledges."
+  Repair:
+    special: Intelligence
+    role: "Keeping weapons/armor maintained, weapon repair kits, and Jury Rigging at 90."
+  Science:
+    special: Intelligence
+    role: "Hacking terminals (thresholds at 25, 50, 75, 100), energy ammo recycling, tech checks."
+  Sneak:
+    special: Agility
+    role: "Stealth movement, pickpocketing, and sneak attack criticals."
+  Speech:
+    special: Charisma
+    role: "Persuasion checks across quests, negotiations, and peaceful resolutions."
+  Survival:
+    special: Endurance
+    role: "Campfire crafting, stronger food/water healing, and Hardcore sustainability."
+  Unarmed:
+    special: Endurance
+    role: "Power fists, ballistic fists, and special unarmed moves."

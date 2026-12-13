@@ -1,0 +1,11 @@
+# Steam/Proton discovery defaults for Fallout: New Vegas.
+# Override in ~/.config/familiar/data/familiar_fnv/paths.yaml.
+steam_roots:
+  - ~/.local/share/Steam
+  - ~/.steam/steam
+  - ~/.var/app/com.valvesoftware.Steam/.local/share/Steam
+game_dir_suffix: steamapps/common/Fallout New Vegas
+scripts_rel_dir: Data/NVSE/plugins/scripts
+udf_rel_dir: Data/NVSE/user_defined_functions
+telemetry_filename: familiar_telemetry.txt
+events_filename: familiar_events.txt

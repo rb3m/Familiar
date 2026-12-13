@@ -1,0 +1,101 @@
+# Fallout: New Vegas event detection, telemetry schema, and menu rules.
+# Override in ~/.config/familiar/data/familiar_fnv/rules.yaml.
+stale_after_s: 12.0
+poll_interval_s: 0.5
+loop_frame_delay: 30
+
+player_low_hp_pct: 30
+player_recover_hp_pct: 55
+party_low_hp_pct: 35
+party_recover_hp_pct: 60
+
+hard_battle_min_hp_loss_pct: 30
+hard_battle_low_hp_pct: 40
+hard_battle_min_kills: 2
+hard_battle_min_duration_s: 20.0
+hard_battle_party_low_hp_pct: 45
+
+big_item_min_value: 500
+big_item_cooldown_s: 25.0
+big_item_ignore_names:
+  - Bottle Cap
+  - NCR Dollars
+  - Legion Denarius
+  - Legion Aureus
+  - Pre-War Money
+
+# MenuMode codes where Familiar pauses non-critical remarks and banter.
+# Note: 1004 is HUDMainMenu (normal gameplay) and MUST NOT be listed here.
+# 1001 Message, 1002 Inventory, 1003 Stats, 1007 Loading, 1008 Container,
+# 1009 Dialogue, 1013 Start/Pause Menu, 1014 Lockpick, 1023 Data,
+# 1027 LevelUp, 1053 Barter, 1055 Hacking, 1056 VATS, 1057 Computers,
+# 1058 Repair, 1061 Caravan.
+quiet_menu_modes:
+  - 1001
+  - 1002
+  - 1003
+  - 1007
+  - 1008
+  - 1009
+  - 1013
+  - 1014
+  - 1023
+  - 1027
+  - 1053
+  - 1055
+  - 1056
+  - 1057
+  - 1058
+  - 1061
+
+dialogue_menu_modes:
+  - 1009
+
+special_names:
+  - Strength
+  - Perception
+  - Endurance
+  - Charisma
+  - Intelligence
+  - Agility
+  - Luck
+
+skill_keys:
+  - Barter
+  - EnergyWeapons
+  - Explosives
+  - Guns
+  - Lockpick
+  - Medicine
+  - MeleeWeapons
+  - Repair
+  - Science
+  - Sneak
+  - Speech
+  - Survival
+  - Unarmed
+
+# FNV Form Type IDs for item pickup classification.
+item_types:
+  24: armor
+  25: book
+  31: misc
+  40: weapon
+  41: ammo
+  46: key
+  47: aid
+  103: weapon mod
+
+radio_stations:
+  "Radio New Vegas":
+    host: Mr. New Vegas
+    note: "Classic lounge and western music hosted by the smooth-voiced AI DJ Mr. New Vegas."
+  "Mojave Music Radio":
+    host: none
+    note: "Unannounced country and western music across the Mojave."
+  "Black Mountain Radio":
+    host: Best Friend Tabitha
+    note: "Super mutant broadcasts from Black Mountain."
+  "Mysterious Broadcast":
+    host: none
+    note: "Instrumental jazz from Big MT."

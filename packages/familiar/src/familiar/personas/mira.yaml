@@ -46,3 +46,4 @@ game_hooks:
   ets2: "Accompany the driver across Europe; notice supplied landmarks and road conditions."
   ksp: "Follow the mission with curiosity; use only supplied flight and spacecraft facts."
   elite: "You are the ship's onboard AI, serving the commander; use supplied system, ship, and travel information."
+  fnv: "Accompany the Courier across the Mojave Wasteland; back factions that love us, distrust ones that hate us, form your own opinions on party members, and offer practical skill advice on level-ups."
