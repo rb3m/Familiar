@@ -13,6 +13,9 @@ familiar = { workspace = true }
 skyrim-install = "familiar_skyrim.commands:SkyrimInstall"
 skyrim-probe = "familiar_skyrim.commands:SkyrimProbe"
 
+[project.entry-points."familiar.games"]
+skyrim = "familiar_skyrim.adapter:SkyrimAdapter"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
