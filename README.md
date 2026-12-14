@@ -19,6 +19,8 @@ worth mentioning happens: a famous landmark near your truck, fuel running low, a
   Euro Truck Simulator 2: live telemetry, a hand-checked landmark pack and town lookup.
   `familiar-ksp` adds Kerbal Space Program flight telemetry, mission events and resource warnings
   through the kRPC mod (enable auto-start servers and auto-accept clients).
+  `familiar-skyrim` (early: probe only) reads Skyrim Special Edition 1.7.104 through a small
+  SKSE plugin built from source (`uv run familiar skyrim-install`, then `skyrim-probe`).
 - **Launcher GUI** (`familiar gui`): pick the game and crew, who takes the controls and who
   plays the music, assign push-to-talk, watch the conversation, and create or edit personas, with optional AI drafting and voice previews.
 - **Desk companion** (`familiar-desk`): a local feed of your surroundings (time of day,
