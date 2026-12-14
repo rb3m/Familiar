@@ -9,7 +9,7 @@ behind `typing.Protocol` interfaces, chosen in `config.toml`; personas are YAML 
 API tier) is the first backend; others plug in via entry points.
 
 ## Current step
-- Live OK: KSP, ETS2 recall/stereo, Elite + ATS/ETS2 **M5** keys, DJ blend/split + guest picks, crew callbacks, podcasts on Linux (pause/resume around speech, no banter, end-of-episode comments; ADR 0032), Mac desk, M1 voice server (ADR 0029; Mac app via SSH tunnel, ADR 0030; Linux direct, first audio 0.9 s; full session OK). Awaiting live: Fallout: New Vegas (`familiar-fnv`, ADR 0034), Skyrim SE probe (`familiar-skyrim` SKSE plugin, ADR 0036; adapter/events next), scene topics (ADR 0026), research, topics, system health, desk weather, desk-feed remarks, Elite hand-off.
+- Live OK: KSP, ETS2 recall/stereo, Elite + ATS/ETS2 **M5** keys, DJ blend/split + guest picks, crew callbacks, podcasts on Linux (pause/resume around speech, no banter, end-of-episode comments; ADR 0032), Mac desk, M1 voice server (ADR 0029; Mac app via SSH tunnel, ADR 0030; Linux direct, first audio 0.9 s; full session OK). Awaiting live: Fallout: New Vegas (`familiar-fnv`, ADR 0034), Skyrim SE (`familiar-skyrim`: SKSE plugin probe OK live; adapter/events and Dialogue Menu quiet unverified, ADR 0036), scene topics (ADR 0026), research, topics, system health, desk weather, desk-feed remarks, Elite hand-off.
 - Next: live checks above; tune `JAM_*` (`familiar_scs/events.py`), `SOLAR_NOON_HOUR` (`geo.py`), recall gate (`memory/keeper.py`); Touch Portal, KWin focus; M7 Vic2 adapter.
 - Known: 429s park a model 15 min, then `fallback_api_key_env`. GUI needs non-terminal PTT; several `[[ptt.bindings]]` OR together, evdev waits for re-plug (ADR 0031). Key presses go to the focused window (guard: fresh, unpaused telemetry).
 
@@ -39,7 +39,7 @@ API tier) is the first backend; others plug in via entry points.
 - `packages/familiar-ksp/`: KSP kRPC telemetry, events, quotes and probe/record commands.
 - `packages/familiar-elite/`: Elite journal/status, events, `.binds` writer (`elite-bindings`), hands.
 - `packages/familiar-fnv/`: Fallout: New Vegas JIP LN NVSE telemetry bridge (`fnv-install`, `fnv-probe`), events, commentary (ADR 0034).
-- `packages/familiar-skyrim/`: Skyrim SE 1.7.104 SKSE telemetry plugin (`native/`, built with clang-cl + xwin via `native/build.py`), reader, `skyrim-install`, `skyrim-probe` (ADR 0036).
+- `packages/familiar-skyrim/`: Skyrim SE 1.7.104 SKSE telemetry plugin (`native/`, built with clang-cl + xwin via `native/build.py`), reader, `skyrim-install`, `skyrim-probe`, adapter and events (ADR 0036).
 - `packages/familiar-desk/`: `desk-feed` helper, source and weather-provider plugins, `desk` service.
 - `packages/familiar-research/`: `research` service (agy lookups), `research check`.
 - `packages/familiar-system/`: `system` service (health lookups, alerts), `system sensors`.
