@@ -1,6 +1,28 @@
 # Snapshot interpretation rules for Skyrim Special Edition.
 # Override in ~/.config/familiar/data/familiar_skyrim/rules.yaml.
 
+poll_interval_s: 0.5
+stale_after_s: 12.0
+
+player_low_hp_pct: 30
+player_recover_hp_pct: 55
+
+hard_battle_min_hp_loss_pct: 30
+hard_battle_low_hp_pct: 40
+hard_battle_min_duration_s: 20.0
+
+skill_milestone_step: 25
+
+arrival_repeat_s: 600.0
+arrival_settle_s: 2.0
+
+big_gold_min: 500
+big_gold_cooldown_s: 30.0
+
+# Menus in which conversation with an NPC is happening; also quiet.
+dialogue_menus:
+  - Dialogue Menu
+
 # The 18 skill keys in the SKILLS record's fixed order (see format.md v1).
 skill_keys:
   - OneHanded

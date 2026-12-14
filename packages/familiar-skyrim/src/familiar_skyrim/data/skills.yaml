@@ -1,0 +1,63 @@
+# Skyrim Special Edition skills: readable label, governing attribute, and role.
+# Override in ~/.config/familiar/data/familiar_skyrim/skills.yaml.
+skills:
+  OneHanded:
+    label: One-Handed
+    attribute: Health
+    role: "Damage with daggers, swords, axes, and maces wielded in one hand."
+  TwoHanded:
+    label: Two-Handed
+    attribute: Health
+    role: "Damage with greatswords, battleaxes, and warhammers."
+  Marksman:
+    label: Archery
+    attribute: Health
+    role: "Damage and accuracy with bows and crossbows."
+  Block:
+    attribute: Health
+    role: "Blocking and bashing with shields and weapons."
+  Smithing:
+    attribute: Health
+    role: "Forging and improving weapons and armor."
+  HeavyArmor:
+    label: Heavy Armor
+    attribute: Health
+    role: "Protection from steel, dwarven, and other heavy armor."
+  LightArmor:
+    label: Light Armor
+    attribute: Stamina
+    role: "Protection and mobility in leather and elven armor."
+  Pickpocket:
+    attribute: Stamina
+    role: "Lifting valuables from pockets unnoticed."
+  Lockpicking:
+    attribute: Stamina
+    role: "Opening locked doors and chests."
+  Sneak:
+    attribute: Stamina
+    role: "Moving unseen and landing sneak attacks."
+  Alchemy:
+    attribute: Stamina
+    role: "Brewing potions and poisons from ingredients."
+  Speechcraft:
+    label: Speech
+    attribute: Stamina
+    role: "Persuasion, intimidation, and better prices with merchants."
+  Alteration:
+    attribute: Magicka
+    role: "Utility magic: armor spells, waterbreathing, telekinesis."
+  Conjuration:
+    attribute: Magicka
+    role: "Summoning atronachs, raising the dead, and bound weapons."
+  Destruction:
+    attribute: Magicka
+    role: "Offensive fire, frost, and shock spells."
+  Illusion:
+    attribute: Magicka
+    role: "Fear, calm, fury, and invisibility spells."
+  Restoration:
+    attribute: Magicka
+    role: "Healing, wards, and turn-undead spells."
+  Enchanting:
+    attribute: Magicka
+    role: "Imbuing weapons, armor, and jewelry with magical effects."

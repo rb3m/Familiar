@@ -158,6 +158,12 @@ knowledge_paths = []      # curated landmark/lore packs
 # poll_interval_s = 1.0
 # stale_after_s = 12.0
 
+# [games.skyrim]            # Skyrim Special Edition via SKSE (run `familiar skyrim-install`)
+# game_dir = "~/.local/share/Steam/steamapps/common/Skyrim Special Edition"  # auto-discovered
+# poll_interval_s = 0.5
+# stale_after_s = 12.0
+# telemetry_file = "<game_dir>/Data/SKSE/Plugins/Familiar/telemetry.txt"  # auto-discovered
+
 [director]
 enabled = true
 idle_minutes = 12
