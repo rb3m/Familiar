@@ -23,10 +23,19 @@ def install_plugin(dll: Path, game_dir: Path) -> InstallResult:
     source_bytes = dll.read_bytes()
     if destination.is_file() and destination.read_bytes() == source_bytes:
         return InstallResult(destination=destination, backup=None, already_installed=True)
-    backup = None
-    if destination.is_file():
-        stamp = datetime.now(UTC).strftime("%Y%m%d")
-        backup = destination.with_name(f"{destination.name}.bak-{stamp}")
+    backup = _free_backup_path(destination) if destination.is_file() else None
+    if backup is not None:
         shutil.copy2(destination, backup)
     shutil.copy2(dll, destination)
     return InstallResult(destination=destination, backup=backup, already_installed=False)
+
+
+def _free_backup_path(destination: Path) -> Path:
+    """Never overwrite an earlier restore point: a second install today gets .bak-DATE-2."""
+    stamp = datetime.now(UTC).strftime("%Y%m%d")
+    candidate = destination.with_name(f"{destination.name}.bak-{stamp}")
+    suffix = 2
+    while candidate.exists():
+        candidate = destination.with_name(f"{destination.name}.bak-{stamp}-{suffix}")
+        suffix += 1
+    return candidate

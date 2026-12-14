@@ -242,3 +242,19 @@ def test_probe_output_and_exit_codes(tmp_path: Path, capsys):
     # Missing file exits 1.
     assert probe.run(Namespace(telemetry_file=str(tmp_path / "gone.txt")), {}) == 1
     assert "No telemetry file found" in capsys.readouterr().out
+
+
+def test_install_plugin_keeps_earlier_backup_from_same_day(tmp_path: Path):
+    dll = tmp_path / "FamiliarTelemetry.dll"
+    dll.write_bytes(b"new")
+    game_dir = tmp_path / "game"
+    target = game_dir / "Data/SKSE/Plugins/FamiliarTelemetry.dll"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"first")
+    first = install_plugin(dll, game_dir)
+    target.write_bytes(b"second")
+    second = install_plugin(dll, game_dir)
+    assert first.backup != second.backup
+    assert second.backup.name.endswith("-2")
+    assert first.backup.read_bytes() == b"first"
+    assert second.backup.read_bytes() == b"second"
