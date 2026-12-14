@@ -1,0 +1,9 @@
+[skse64]
+url = "https://github.com/ianpatt/skse64"
+ref = "v2.3.1"
+commit = "7ff865f4a27d6dc936ab5fd0533ff2d706c8f857"
+
+[common]
+url = "https://github.com/ianpatt/common"
+ref = "64e233c096735551f6ac9a773726a8a3960e46cd"
+commit = "64e233c096735551f6ac9a773726a8a3960e46cd"
