@@ -307,11 +307,24 @@ class VoiceSession:
             sentences = self.conversation.interject(
                 event, spoken=lambda: timings["first_audio_ms"] is not None
             )
-            await self._speak(sentences, monotonic(), timings, event)
+            await self._speak(self._while_admitted(event, sentences), monotonic(), timings, event)
         except BackendError as exc:
             print(f"Voice error: {exc}. Try speaking again.", file=sys.stderr)
         finally:
             self.transcript.record("timing", **timings)
+
+    async def _while_admitted(
+        self, event: GameEvent, sentences: AsyncIterator[str]
+    ) -> AsyncIterator[str]:
+        """Stop before a line once the game pauses (e.g. NPC dialogue opened mid-generation)."""
+        async with aclosing(sentences):
+            async for sentence in sentences:
+                if self.director is not None and not self.director.may_speak(event):
+                    logging.getLogger(__name__).debug(
+                        "Dropping rest of %s: game paused or disconnected", event.kind
+                    )
+                    return
+                yield sentence
 
     async def _game_replies(self) -> None:
         assert self.director is not None

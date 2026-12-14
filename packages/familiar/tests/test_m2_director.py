@@ -283,3 +283,43 @@ def test_interjection_cancellation_keeps_partial_reply() -> None:
         )
 
     asyncio.run(scenario())
+
+
+def test_may_speak_drops_non_urgent_lines_once_paused() -> None:
+    d, _ = director()
+    banter = event("banter", "ambient")
+    assert d.may_speak(banter)
+    d.set_game_state(True, True)
+    assert not d.may_speak(banter)
+    assert not d.may_speak(event())
+    assert d.may_speak(event("hull", "critical"))
+    assert d.may_speak(event(requested=True))
+    assert d.may_speak(event("episode", "ambient", companion_service=True))
+
+
+async def test_feed_events_refreshes_pause_between_events(monkeypatch) -> None:
+    from familiar import director as director_module
+
+    monkeypatch.setattr(director_module, "GAME_STATE_REFRESH_S", 0.01)
+
+    class Adapter:
+        paused = False
+
+        async def snapshot(self) -> dict:
+            return {"connected": True, "paused": self.paused}
+
+        async def events(self):
+            await asyncio.Event().wait()  # NPC dialogue opens: no events at all
+            yield event()
+
+    adapter = Adapter()
+    d, _ = director()
+    feed = asyncio.create_task(director_module.feed_events(adapter, d))
+    await asyncio.sleep(0.03)
+    assert d.may_speak(event("banter", "ambient"))
+    adapter.paused = True
+    await asyncio.sleep(0.05)
+    assert not d.may_speak(event("banter", "ambient"))
+    feed.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await feed

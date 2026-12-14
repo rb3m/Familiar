@@ -18,6 +18,8 @@ _LOG = logging.getLogger(__name__)
 
 _RANK = {"critical": 0, "notable": 1, "ambient": 2}
 _TTL = {"critical": 60, "notable": 90, "ambient": 30}
+# Events alone do not refresh pause state: opening NPC dialogue, for one, yields none.
+GAME_STATE_REFRESH_S = 1.0
 _IDLE = (
     "Nothing special is happening on the road right now. Make one short, in-character "
     "remark about the surroundings, the cargo or the trip."
@@ -154,6 +156,12 @@ class Director:
             ]
         self._changed.set()
 
+    def may_speak(self, event: GameEvent) -> bool:
+        """Re-checked as each line is ready: a menu opened since admission silences it."""
+        if event.data.get("companion_service") or self._speaks_when_quiet(event):
+            return True
+        return self._connected and not self._paused
+
     def notify_spoke(self) -> None:
         self._idle_emitted = False
         self._last_spoke = self._idle_since = self.clock()
@@ -284,17 +292,35 @@ class Director:
 async def feed_events(
     adapter: GameAdapter, director: Director, memory: MemoryKeeper | None = None
 ) -> None:
-    """Refresh state before admitting each event, including log-only updates."""
+    """Refresh state before admitting each event, and on a timer between events."""
+    await _refresh_game_state(adapter, director)
+    refresher = asyncio.create_task(_keep_game_state(adapter, director))
+    try:
+        async for event in adapter.events():
+            await _refresh_game_state(adapter, director)
+            if memory is not None:
+                memory.observe(event)
+            director.submit(event)
+            if memory is None:
+                continue
+            recall = memory.maybe_recall(event)
+            if recall is not None:
+                director.submit(recall)
+    finally:
+        refresher.cancel()
+        with suppress(asyncio.CancelledError):
+            await refresher
+
+
+async def _refresh_game_state(adapter: GameAdapter, director: Director) -> None:
     snapshot = await adapter.snapshot()
     director.set_game_state(snapshot["connected"], snapshot["paused"])
-    async for event in adapter.events():
-        snapshot = await adapter.snapshot()
-        director.set_game_state(snapshot["connected"], snapshot["paused"])
-        if memory is not None:
-            memory.observe(event)
-        director.submit(event)
-        if memory is None:
-            continue
-        recall = memory.maybe_recall(event)
-        if recall is not None:
-            director.submit(recall)
+
+
+async def _keep_game_state(adapter: GameAdapter, director: Director) -> None:
+    while True:
+        await asyncio.sleep(GAME_STATE_REFRESH_S)
+        try:
+            await _refresh_game_state(adapter, director)
+        except Exception:
+            _LOG.debug("Game state refresh failed", exc_info=True)

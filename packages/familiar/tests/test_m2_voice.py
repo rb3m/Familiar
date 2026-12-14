@@ -346,3 +346,26 @@ def test_ptt_during_player_reply_keeps_user_busy() -> None:
         await finish(voice, task)
 
     run(scenario())
+
+
+async def test_interjection_stops_before_a_line_once_the_game_pauses() -> None:
+    from types import SimpleNamespace
+
+    director = Director(0.5, {})
+    director.set_game_state(True, False)
+    closed = []
+
+    async def lines() -> AsyncIterator[str]:
+        try:
+            yield "First line."
+            director.set_game_state(True, True)  # NPC dialogue opened mid-scene
+            yield "Second line."
+            yield "Third line."
+        finally:
+            closed.append(True)
+
+    session = SimpleNamespace(director=director)
+    banter = event("banter", "ambient")
+    said = [line async for line in VoiceSession._while_admitted(session, banter, lines())]
+    assert said == ["First line."]
+    assert closed == [True]
