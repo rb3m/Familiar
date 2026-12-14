@@ -31,14 +31,18 @@ pending. A worker polls every 0.5 s and publishes UTF-8 snapshots through
 
 Snapshots include actor value pools and skills, level, inventory gold, combat
 and sneak flags, game hour, dragon souls, position, and cell, worldspace and
-location names when available. `LOCATION` comes from the current cell's
+location names when available. The first gameplay sample resolves actor values
+by name through SKSE. An unresolved name is logged once and its value is
+reported as zero. `LOCATION` comes from the current cell's
 associated location. The menu event dispatcher supplies open menu
 names, including mod menus that emit open/close events. Follower records are
 omitted. Plugin errors go to `FamiliarTelemetry.log` in the SKSE log directory
 under Documents.
 
-The build compiles SKSE's `GameAPI.cpp` and `Relocation.cpp` and uses its
-runtime-specific headers. Make this plugin's source available when
+The build compiles SKSE's `GameAPI.cpp` and `Relocation.cpp` and generates
+a translation unit from the lookup definitions in SKSE's `GameForms.cpp`
+and `GameData.cpp`. It uses the pinned SKSE runtime-specific headers.
+Make this plugin's source available when
 distributing the DLL, as required by the
 [SKSE readme](https://github.com/ianpatt/skse64/blob/v2.3.1/skse64_readme.txt).
 See the pinned checkouts for the

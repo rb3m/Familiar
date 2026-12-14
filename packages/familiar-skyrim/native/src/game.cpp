@@ -1,12 +1,16 @@
 #include "game.h"
 #include "snapshot.h"
 
-#include "skse64/GameMenus.h"
+#include "skse64/GameData.h"
 #include "skse64/GameExtraData.h"
+#include "skse64/GameForms.h"
+#include "skse64/GameMenus.h"
 #include "skse64/GameObjects.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
+#include <cstdio>
 #include <functional>
 #include <mutex>
 #include <set>
@@ -16,11 +20,6 @@
 namespace familiar {
 namespace {
 
-constexpr UInt32 one_handed = 6;
-constexpr UInt32 health = 24;
-constexpr UInt32 magicka = 25;
-constexpr UInt32 stamina = 26;
-constexpr UInt32 dragon_souls = 133;
 constexpr UInt32 gold_form_id = 0x0000000f;  // Skyrim.esm Gold001
 constexpr UInt32 game_hour_form_id = 0x00000038;  // Skyrim.esm GameHour
 constexpr UInt16 interior_cell = 1;          // CELL DATA flag, TESObjectCELL::unk040
@@ -104,13 +103,6 @@ private:
 
 OpenMenus open_menus;
 
-TESForm* lookup_form(UInt32 form_id)
-{
-    // The LookupFormByID relocation in SKSE 2.3.1's GameForms.cpp.
-    static RelocAddr<_LookupFormByID> lookup(0x001E5860);
-    return lookup(form_id);
-}
-
 std::int64_t base_gold(const PlayerCharacter& player, const TESForm* gold)
 {
     if (!player.baseForm || player.baseForm->formType != kFormType_NPC) {
@@ -140,7 +132,7 @@ const BSExtraData* find_extra(const BaseExtraList& extra, UInt32 type)
 
 std::int64_t read_gold(PlayerCharacter& player)
 {
-    const auto* gold = lookup_form(gold_form_id);
+    const auto* gold = LookupFormByID(gold_form_id);
     if (gold == nullptr) {
         return 0;
     }
@@ -170,7 +162,7 @@ std::string cell_location(TESObjectCELL& cell)
 
 float read_game_hour()
 {
-    const auto* form = lookup_form(game_hour_form_id);
+    const auto* form = LookupFormByID(game_hour_form_id);
     if (!form || form->formType != kFormType_Global) {
         return 0;
     }
@@ -180,15 +172,52 @@ float read_game_hour()
                       0.0f, 24.0f);
 }
 
+enum ActorValueSlot { health, magicka, stamina, dragon_souls, first_skill };
+
+constexpr std::array actor_value_names{
+    "Health", "Magicka", "Stamina", "DragonSouls",
+    "OneHanded", "TwoHanded", "Marksman", "Block", "Smithing", "HeavyArmor", "LightArmor",
+    "Pickpocket", "Lockpicking", "Sneak", "Alchemy", "Speechcraft", "Alteration",
+    "Conjuration", "Destruction", "Illusion", "Restoration", "Enchanting",
+};
+static_assert(actor_value_names.size() == first_skill + std::tuple_size_v<decltype(Snapshot::skills)>);
+
+bool is_valid_actor_value(UInt32 id)
+{
+    // SKSE returns 255 when a name fails to resolve.
+    return id < ActorValueList::kNumActorValues;
+}
+
 // The owner is a game subobject with a game-provided vtable.
 void read_actor_values(ActorValueOwner& values, Snapshot& snapshot)
 {
-    snapshot.health = {values.GetCurrent(health), values.GetMaximum(health)};
-    snapshot.magicka = {values.GetCurrent(magicka), values.GetMaximum(magicka)};
-    snapshot.stamina = {values.GetCurrent(stamina), values.GetMaximum(stamina)};
-    snapshot.dragon_souls = values.GetCurrent(dragon_souls);
-    for (UInt32 i = 0; i < snapshot.skills.size(); ++i) {
-        snapshot.skills[i] = values.GetCurrent(one_handed + i);
+    // The first gameplay sample runs on the game thread after a load or new game.
+    static const auto ids = [] {
+        std::array<UInt32, actor_value_names.size()> resolved{};
+        for (std::size_t i = 0; i < resolved.size(); ++i) {
+            const char* name = actor_value_names[i];
+            resolved[i] = ActorValueList::ResolveActorValueByName(name);
+            if (!is_valid_actor_value(resolved[i])) {
+                char message[128];
+                std::snprintf(message, sizeof(message), "Could not resolve actor value %s", name);
+                log_error(message);
+            }
+        }
+        return resolved;
+    }();
+
+    const auto pool = [&values](UInt32 id) {
+        return is_valid_actor_value(id) ? Pool{values.GetCurrent(id), values.GetMaximum(id)} : Pool{};
+    };
+    const auto current = [&values](UInt32 id) {
+        return is_valid_actor_value(id) ? values.GetCurrent(id) : 0.0f;
+    };
+    snapshot.health = pool(ids[health]);
+    snapshot.magicka = pool(ids[magicka]);
+    snapshot.stamina = pool(ids[stamina]);
+    snapshot.dragon_souls = current(ids[dragon_souls]);
+    for (std::size_t i = 0; i < snapshot.skills.size(); ++i) {
+        snapshot.skills[i] = current(ids[first_skill + i]);
     }
 }
 
