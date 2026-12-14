@@ -12,6 +12,7 @@ members = [
     "familiar-music",
     "familiar-research",
     "familiar-scs",
+    "familiar-skyrim",
     "familiar-system",
 ]
 
@@ -400,6 +401,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "familiar", editable = "packages/familiar" }]
+
+[[package]]
+name = "familiar-skyrim"
+version = "0.1.0"
+source = { editable = "packages/familiar-skyrim" }
+dependencies = [
+    { name = "familiar" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "familiar", editable = "packages/familiar" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
+]
 
 [[package]]
 name = "familiar-system"

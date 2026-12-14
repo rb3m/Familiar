@@ -1,0 +1,13 @@
+# Steam/Proton discovery defaults for Skyrim Special Edition.
+# Override in ~/.config/familiar/data/familiar_skyrim/paths.yaml.
+steam_roots:
+  - ~/.local/share/Steam
+  - ~/.steam/steam
+  - ~/.var/app/com.valvesoftware.Steam/.local/share/Steam
+game_dir_suffix: steamapps/common/Skyrim Special Edition
+game_exe: SkyrimSE.exe
+skse_loader: skse64_loader.exe
+plugin_dir: Data/SKSE/Plugins
+plugin_dll: FamiliarTelemetry.dll
+telemetry_rel_path: Data/SKSE/Plugins/Familiar/telemetry.txt
+stale_after_s: 12

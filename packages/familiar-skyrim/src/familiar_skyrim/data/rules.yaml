@@ -1,0 +1,47 @@
+# Snapshot interpretation rules for Skyrim Special Edition.
+# Override in ~/.config/familiar/data/familiar_skyrim/rules.yaml.
+
+# The 18 skill keys in the SKILLS record's fixed order (see format.md v1).
+skill_keys:
+  - OneHanded
+  - TwoHanded
+  - Marksman
+  - Block
+  - Smithing
+  - HeavyArmor
+  - LightArmor
+  - Pickpocket
+  - Lockpicking
+  - Sneak
+  - Alchemy
+  - Speechcraft
+  - Alteration
+  - Conjuration
+  - Destruction
+  - Illusion
+  - Restoration
+  - Enchanting
+
+# TODO(probe): menu names are best-guess internal SKSE names and must be
+# confirmed against real snapshots from skyrim-probe before use.
+quiet_menus:
+  - Dialogue Menu
+  - Journal Menu
+  - InventoryMenu
+  - MagicMenu
+  - MapMenu
+  - StatsMenu
+  - Loading Menu
+  - Lockpicking Menu
+  - BarterMenu
+  - ContainerMenu
+  - Book Menu
+  - Console
+  - Crafting Menu
+  - Sleep/Wait Menu
+  - Training Menu
+  - TweenMenu
+  - Tutorial Menu
+  - MessageBoxMenu
+  - Main Menu
+  - RaceSex Menu
