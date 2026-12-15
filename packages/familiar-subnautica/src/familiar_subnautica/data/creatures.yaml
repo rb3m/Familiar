@@ -1,0 +1,25 @@
+# Subnautica creatures, keyed by TechType name as reported in damage and scan events.
+# tier: leviathan | predator | nuisance. Override in
+# ~/.config/familiar/data/familiar_subnautica/creatures.yaml.
+
+creatures:
+  ReaperLeviathan: {name: "Reaper Leviathan", tier: leviathan}
+  GhostLeviathan: {name: "Ghost Leviathan", tier: leviathan}
+  GhostLeviathanJuvenile: {name: "Ghost Leviathan juvenile", tier: leviathan}
+  SeaDragon: {name: "Sea Dragon Leviathan", tier: leviathan}
+  Reefback: {name: "Reefback Leviathan", tier: leviathan}
+  SeaTreader: {name: "Sea Treader Leviathan", tier: leviathan}
+  Stalker: {name: "Stalker", tier: predator}
+  Sandshark: {name: "Sandshark", tier: predator}
+  Boneshark: {name: "Boneshark", tier: predator}
+  Crabsquid: {name: "Crabsquid", tier: predator}
+  Warper: {name: "Warper", tier: predator}
+  Ampeel: {name: "Ampeel", tier: predator}
+  Crash: {name: "Crashfish", tier: nuisance}
+  CaveCrawler: {name: "Cave Crawler", tier: nuisance}
+  Bleeder: {name: "Bleeder", tier: nuisance}
+  Biter: {name: "Biter", tier: nuisance}
+  Blighter: {name: "Blighter", tier: nuisance}
+  LavaLizard: {name: "Lava Lizard", tier: predator}
+  RiverProwler: {name: "River Prowler", tier: predator}
+  Mesmer: {name: "Mesmer", tier: predator}
