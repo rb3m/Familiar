@@ -13,6 +13,7 @@ members = [
     "familiar-research",
     "familiar-scs",
     "familiar-skyrim",
+    "familiar-subnautica",
     "familiar-system",
 ]
 
@@ -406,6 +407,21 @@ requires-dist = [{ name = "familiar", editable = "packages/familiar" }]
 name = "familiar-skyrim"
 version = "0.1.0"
 source = { editable = "packages/familiar-skyrim" }
+dependencies = [
+    { name = "familiar" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "familiar", editable = "packages/familiar" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
+]
+
+[[package]]
+name = "familiar-subnautica"
+version = "0.1.0"
+source = { editable = "packages/familiar-subnautica" }
 dependencies = [
     { name = "familiar" },
     { name = "pyyaml" },
