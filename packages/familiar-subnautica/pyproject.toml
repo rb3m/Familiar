@@ -9,6 +9,9 @@ dependencies = ["familiar>=0.1.0,<1.0.0", "pyyaml>=6.0.2"]
 [tool.uv.sources]
 familiar = { workspace = true }
 
+[project.entry-points."familiar.games"]
+subnautica = "familiar_subnautica.adapter:SubnauticaAdapter"
+
 [project.entry-points."familiar.commands"]
 subnautica-install = "familiar_subnautica.commands:SubnauticaInstall"
 subnautica-probe = "familiar_subnautica.commands:SubnauticaProbe"

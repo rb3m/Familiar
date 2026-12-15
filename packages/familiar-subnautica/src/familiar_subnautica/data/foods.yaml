@@ -1,0 +1,24 @@
+# Notable Subnautica consumables, keyed by TechType name. notable: true always gets a
+# comment; the rest are subject to the eat cooldown. Override in
+# ~/.config/familiar/data/familiar_subnautica/foods.yaml.
+
+foods:
+  WaterFiltrationSuitWater: {note: "reclaimed water recycled by the stillsuit", notable: true}
+  Bladderfish: {note: "raw bladderfish", notable: true}
+  Peeper: {note: "raw peeper", notable: true}
+  Boomerang: {note: "raw boomerang", notable: true}
+  Garryfish: {note: "raw garryfish", notable: true}
+  Hoopfish: {note: "raw hoopfish", notable: true}
+  CookedReginald: {note: "cooked reginald", notable: false}
+  CuredReginald: {note: "cured reginald", notable: false}
+  CookedPeeper: {note: "cooked peeper", notable: false}
+  CuredPeeper: {note: "cured peeper", notable: false}
+  CookedOculus: {note: "cooked oculus", notable: false}
+  NutrientBlock: {note: "a nutrient block", notable: false}
+  Marblemelon: {note: "a marblemelon", notable: false}
+  BulboTreePiece: {note: "a piece of bulbo tree", notable: false}
+  LanternFruit: {note: "a lantern fruit", notable: false}
+  DisinfectedWater: {note: "disinfected water", notable: false}
+  FilteredWater: {note: "filtered water", notable: false}
+  BigFilteredWater: {note: "a big bottle of filtered water", notable: false}
+  Coffee: {note: "a coffee", notable: false}

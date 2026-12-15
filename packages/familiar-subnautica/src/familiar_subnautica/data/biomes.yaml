@@ -1,0 +1,27 @@
+# Subnautica biome notes, keyed by lowercase biome id (text before the first "_").
+# danger: low | moderate | high | extreme. Notes are deliberately spoiler-safe.
+# Override in ~/.config/familiar/data/familiar_subnautica/biomes.yaml.
+
+biomes:
+  safeshallows: {name: "Safe Shallows", note: "Calm starter waters around the lifepod.", danger: low}
+  kelp: {name: "Kelp Forest", note: "Dense kelp, plentiful fish and good cover.", danger: low}
+  grassyplateaus: {name: "Grassy Plateaus", note: "Open seagrass meadows, easy to roam but stalkers are about.", danger: moderate}
+  mushroomforest: {name: "Mushroom Forest", note: "Giant mushroom trees and sulphurous spores.", danger: moderate}
+  crashzone: {name: "Crash Zone", note: "Wreckage and scorched sand around the fallen ship.", danger: moderate}
+  dunes: {name: "Dunes", note: "Wide sandy flats where sandsharks lurk.", danger: high}
+  mountains: {name: "Mountains", note: "Steep rock with cold, deep drops.", danger: moderate}
+  floatingisland: {name: "Floating Island", note: "A drifting island with its own strange ecosystem.", danger: low}
+  bloodkelp: {name: "Blood Kelp Zone", note: "Red kelp canopy over deep, hostile water.", danger: high}
+  grandreef: {name: "Grand Reef", note: "A vast reef with lots to see and plenty of teeth.", danger: high}
+  lostriver: {name: "Lost River", note: "A hidden, eerie flooded cavern network.", danger: extreme}
+  ilz: {name: "Inactive Lava Zone", note: "Cooled lava caverns, dark, deep and dangerous.", danger: extreme}
+  alz: {name: "Active Lava Zone", note: "Molten rock and crushing depths.", danger: extreme}
+  void: {name: "The Void", note: "Open ocean with nothing to hold onto.", danger: extreme}
+  jellyshroomcaves: {name: "Jellyshroom Caves", note: "Glowing caves ringed with jellyshrooms.", danger: moderate}
+  bulbzone: {name: "Bulb Zone", note: "Bulb trees and sandy basins.", danger: moderate}
+  underwaterislands: {name: "Underwater Islands", note: "Rocky islets with surprising life.", danger: moderate}
+  cragfield: {name: "Crag Field", note: "A rocky field where crab-like hunters roam.", danger: high}
+  sparsereef: {name: "Sparse Reef", note: "Scattered coral and open sand.", danger: moderate}
+  seatreader: {name: "Sea Treader's Path", note: "Giant gentle creatures stride through here.", danger: moderate}
+  crashedship: {name: "Aurora", note: "The wrecked ship, hot, irradiated and unstable.", danger: high}
+  precursorgun: {name: "Quarantine Enforcement Platform", note: "Alien installation with an imposing defence system.", danger: extreme}
