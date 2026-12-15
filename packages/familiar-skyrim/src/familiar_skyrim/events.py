@@ -57,6 +57,12 @@ class EventDetector:
         quiet = set(self._rules["quiet_menus"])
         return any(menu in quiet for menu in menus)
 
+    def is_silent_menu(self, menus: tuple[str, ...]) -> bool:
+        """True when an open quiet menu should also silence banter."""
+        banter = set(self._rules.get("banter_menus", []))
+        quiet = set(self._rules["quiet_menus"])
+        return any(menu in quiet and menu not in banter for menu in menus)
+
     def is_dialogue(self, menus: tuple[str, ...]) -> bool:
         dialogue = set(self._rules.get("dialogue_menus", []))
         return any(menu in dialogue for menu in menus)

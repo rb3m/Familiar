@@ -109,7 +109,7 @@ class FnvAdapter:
     def _paused(self) -> bool:
         if not self._connected():
             return True
-        return self.detector.is_quiet_menu(self.reader.state.menu_mode)
+        return self.detector.is_silent_menu(self.reader.state.menu_mode)
 
     async def snapshot(self) -> dict:
         state = self.reader.state

@@ -30,6 +30,9 @@ from `Data/NVSE/plugins/scripts/` with zero `.esp` plugins, zero save-file impac
    loading, terminal, lockpick, or Pip-Boy menus, `snapshot()` reports `paused = True`, which
    tells the Director to drop ambient events and pause crew banter, and `EventDetector` defers
    non-critical game events until gameplay resumes so the crew does not talk over NPC dialogue.
+   *Amended 2026-12-14:* menu modes listed in `banter_menu_modes` (Pip-Boy Inventory, Stats and
+   Data, Container, Barter, Repair) still defer events but no longer pause banter; the Skyrim
+   pack does the same with `banter_menus`.
 4. **Data-driven game facts (`familiar_fnv/data/*.yaml`):** Steam/Proton discovery paths,
    event thresholds, companion factual blurbs (leaving opinions to each persona), the 13 FNV
    skills with governing S.P.E.C.I.A.L. stats, and faction reputation tiers/stances live in

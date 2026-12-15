@@ -20,6 +20,19 @@ big_gold_min: 500
 big_gold_cooldown_s: 30.0
 
 # Menus in which conversation with an NPC is happening; also quiet.
+# Quiet menus where the crew may still banter (sorting loot, reading the map).
+# Events still wait for gameplay, as in every quiet menu.
+banter_menus:
+  - InventoryMenu
+  - MagicMenu
+  - MapMenu
+  - StatsMenu
+  - Journal Menu
+  - ContainerMenu
+  - BarterMenu
+  - Crafting Menu
+  - TweenMenu
+
 dialogue_menus:
   - Dialogue Menu
 
@@ -44,8 +57,8 @@ skill_keys:
   - Restoration
   - Enchanting
 
-# TODO(probe): menu names are best-guess internal SKSE names and must be
-# confirmed against real snapshots from skyrim-probe before use.
+# Dialogue Menu, HUD Menu and InventoryMenu are confirmed in live snapshots;
+# the other names are SKSE internal names not yet seen live.
 quiet_menus:
   - Dialogue Menu
   - Journal Menu

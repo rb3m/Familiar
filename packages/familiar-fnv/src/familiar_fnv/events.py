@@ -60,6 +60,11 @@ class EventDetector:
     def is_quiet_menu(self, menu_mode: int) -> bool:
         return menu_mode in self._rules["quiet_menu_modes"]
 
+    def is_silent_menu(self, menu_mode: int) -> bool:
+        """True when the quiet menu should also silence banter."""
+        banter = self._rules.get("banter_menu_modes", [])
+        return self.is_quiet_menu(menu_mode) and menu_mode not in banter
+
     def is_dialogue(self, menu_mode: int) -> bool:
         return menu_mode in self._rules["dialogue_menu_modes"]
 

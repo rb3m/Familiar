@@ -48,6 +48,16 @@ quiet_menu_modes:
   - 1058
   - 1061
 
+# Quiet menu modes where the crew may still banter: Pip-Boy Inventory, Stats
+# and Data, Container, Barter and Repair. Events still wait for gameplay.
+banter_menu_modes:
+  - 1002
+  - 1003
+  - 1008
+  - 1023
+  - 1053
+  - 1058
+
 dialogue_menu_modes:
   - 1009
 

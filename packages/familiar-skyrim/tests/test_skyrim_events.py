@@ -78,6 +78,10 @@ def test_quiet_menu_defers_non_critical_and_flushes_after():
     assert detector.is_quiet_menu(("InventoryMenu",)) is True
     assert detector.is_quiet_menu(("HUD Menu", "MapMenu")) is True
     assert detector.is_dialogue(("HUD Menu", "Dialogue Menu")) is True
+    assert detector.is_silent_menu(("InventoryMenu", "TweenMenu", "HUD Menu")) is False
+    assert detector.is_silent_menu(("Dialogue Menu", "HUD Menu")) is True
+    assert detector.is_silent_menu(("InventoryMenu", "Book Menu")) is True
+    assert detector.is_silent_menu(("HUD Menu",)) is False
 
     detector.update(_base_state())
     # A dragon soul absorbed while the inventory is open is deferred.
@@ -292,9 +296,17 @@ async def test_adapter_snapshot_describe_actions_and_watch(tmp_path: Path):
     unknown = await adapter.perform("shout", {})
     assert unknown["status"] == "unknown"
 
-    # A quiet menu pauses the adapter and invalidates watch samples.
+    # A banter menu holds events but leaves the crew free to talk.
     telemetry.write_text(
         SAMPLE_SNAPSHOT.replace("MENUS|HUD Menu", "MENUS|InventoryMenu;HUD Menu"),
+        encoding="utf-8",
+    )
+    adapter._poll()
+    assert (await adapter.snapshot())["paused"] is False
+
+    # A silent menu pauses the adapter and invalidates watch samples.
+    telemetry.write_text(
+        SAMPLE_SNAPSHOT.replace("MENUS|HUD Menu", "MENUS|Dialogue Menu;HUD Menu"),
         encoding="utf-8",
     )
     adapter._poll()

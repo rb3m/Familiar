@@ -224,6 +224,9 @@ def test_quiet_menus_defer_until_gameplay_resumes():
     assert detector.is_quiet_menu(1004) is False  # HUDMainMenu is normal gameplay
     assert detector.is_quiet_menu(1003) is True  # Pip-Boy Stats
     assert detector.is_quiet_menu(1023) is True  # Pip-Boy Data
+    assert detector.is_silent_menu(1002) is False  # Pip-Boy Inventory: crew may talk
+    assert detector.is_silent_menu(1009) is True  # Dialogue
+    assert detector.is_silent_menu(1004) is False
 
     detector.update(_base_state(menu_mode=0), [])
     # Quest finishes in dialogue (1009), then transitions to Pip-Boy (1002): stays deferred!
