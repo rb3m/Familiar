@@ -4,6 +4,7 @@ import os
 from argparse import Namespace
 from pathlib import Path
 
+import pytest
 from familiar_subnautica.commands import SubnauticaInstall, SubnauticaProbe
 
 SNAPSHOT = """\
@@ -97,3 +98,18 @@ def test_probe_output_and_exit_codes(tmp_path: Path, capsys):
     telemetry.write_text(SNAPSHOT.replace("END\n", ""), encoding="utf-8")
     assert probe.run(args, {}) == 1
     assert "Valid: False" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("suffix", "crush_display"), [("", ""), ("|900", " | crush 900 m")])
+def test_probe_cyclops_crush_depth(tmp_path: Path, capsys, suffix: str, crush_display: str):
+    telemetry = tmp_path / "telemetry.txt"
+    snapshot = SNAPSHOT.replace(
+        "VEHICLE|none\n", f"VEHICLE|none\nCYCLOPS|Standard|1|35|2|3|0|1|1|1{suffix}\n"
+    )
+    telemetry.write_text(snapshot.replace("|Survival\n", "|None\n"), encoding="utf-8")
+
+    assert SubnauticaProbe().run(Namespace(telemetry_file=str(telemetry)), {}) == 0
+    out = capsys.readouterr().out
+    assert "Session: ab12cd34 (Survival)" in out
+    cyclops_line = next(line for line in out.splitlines() if line.startswith("Cyclops: "))
+    assert cyclops_line.endswith(f"| engine yes{crush_display}")

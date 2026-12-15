@@ -52,6 +52,20 @@ def test_parse_full_snapshot():
     assert state.events[0].fields == ("player", "Crabsnake", "Normal", "20", "2")
 
 
+@pytest.mark.parametrize(("suffix", "crush_depth_m"), [("", 0.0), ("|900.5", 900.5)])
+def test_parse_cyclops_crush_depth(suffix: str, crush_depth_m: float):
+    state = parse_snapshot(HEAD + f"CYCLOPS|Standard|1|35|2|3|0|1|1|1{suffix}\n" + TAIL)
+    assert state is not None and state.cyclops is not None
+    assert state.cyclops.engine_on
+    assert state.cyclops.crush_depth_m == crush_depth_m
+
+
+def test_parse_legacy_survival_mode():
+    state = parse_snapshot(HEAD.replace("|Survival\n", "|None\n") + TAIL)
+    assert state is not None
+    assert state.game_mode == "Survival"
+
+
 def test_optional_records_absent_or_none():
     state = parse_snapshot(HEAD + "VEHICLE|none\n" + TAIL)
     assert state is not None
