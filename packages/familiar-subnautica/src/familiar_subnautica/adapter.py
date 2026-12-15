@@ -186,13 +186,13 @@ class SubnauticaAdapter:
     def watch_sample(self) -> WatchSample:
         state = self.reader.state
         connected = self._connected()
-        vehicle = state.vehicle
-        crush_known = vehicle is not None and vehicle.crush_depth_m > 0
+        crush_margin = self._watch_crush_margin(state)
+        vehicle_power = self._watch_vehicle_power(state)
         values = {
             "depth": state.depth_m,
             "oxygen": state.o2 if state.max_o2 > 0 else None,
-            "crush_margin": vehicle.crush_depth_m - vehicle.depth_m if crush_known else None,
-            "vehicle_power": vehicle.power_pct if vehicle and vehicle.max_power > 0 else None,
+            "crush_margin": crush_margin,
+            "vehicle_power": vehicle_power,
             "food": state.food,
             "water": state.water,
             "hp": state.hp_pct if state.max_hp > 0 else None,
@@ -204,6 +204,22 @@ class SubnauticaAdapter:
             predictable=False,
             timestamp=self._acquired_monotonic if connected else 0.0,
         )
+
+    @staticmethod
+    def _watch_crush_margin(state: SubnauticaState) -> float | None:
+        if state.vehicle is not None and state.vehicle.crush_depth_m > 0:
+            return state.vehicle.crush_depth_m - state.vehicle.depth_m
+        if state.cyclops is not None and state.cyclops.crush_depth_m > 0:
+            return state.cyclops.crush_depth_m - state.depth_m
+        return None
+
+    @staticmethod
+    def _watch_vehicle_power(state: SubnauticaState) -> float | None:
+        if state.vehicle is not None and state.vehicle.max_power > 0:
+            return state.vehicle.power_pct
+        if state.base.is_cyclops and state.base.max_power > 0:
+            return 100.0 * state.base.power / state.base.max_power
+        return None
 
     def actions(self) -> dict[str, ActionSpec]:
         return {

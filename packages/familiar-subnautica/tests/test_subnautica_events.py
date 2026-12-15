@@ -356,15 +356,12 @@ def test_crush_depth_warning_and_exceeded():
     ]
 
 
-def test_cyclops_crush_depth_read_defensively():
+def test_cyclops_crush_depth_warns_when_known():
     detector, _ = seeded(cyclops=make_cyclops())
-    # Current CyclopsState has no crush_depth_m, so nothing fires.
+    # crush_depth_m defaults to 0.0 (unknown), so nothing fires.
     assert detector.update(make_state(cyclops=make_cyclops(), depth_m=400.0)) == []
 
-    class WithCrush(CyclopsState):
-        crush_depth_m: float = 500.0
-
-    deep = WithCrush(**make_cyclops().__dict__)
+    deep = make_cyclops(crush_depth_m=500.0)
     events = detector.update(make_state(cyclops=deep, depth_m=490.0))
     assert kinds(events) == ["crush_depth"]
     assert events[0].data["hull"] == "cyclops"
