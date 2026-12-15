@@ -1,6 +1,7 @@
 """Telemetry snapshot reader for the Skyrim Special Edition SKSE plugin."""
 
 import math
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -8,6 +9,8 @@ from pathlib import Path
 from familiar.interfaces import load_data
 
 SNAPSHOT_FORMAT_VERSION = 1
+
+_BOOK_TAG_RE = re.compile(r"<[^>]*>")
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,22 @@ def _pct(value: float, maximum: float) -> float:
     if maximum <= 0:
         return 0.0
     return max(0.0, min(100.0, (value / maximum) * 100.0))
+
+
+@dataclass(frozen=True)
+class Book:
+    form_id: str
+    title: str
+    teaches: str
+    from_world: bool
+    text: str
+
+
+def clean_book_text(text: str) -> str:
+    """Strip game markup (<...> tags, [pagebreak]) and collapse whitespace."""
+    text = _BOOK_TAG_RE.sub(" ", text)
+    text = text.replace("[pagebreak]", " ")
+    return " ".join(text.split())
 
 
 @dataclass
@@ -54,6 +73,7 @@ class SkyrimState:
     position: tuple[float, float, float] | None = None
     skills: dict[str, float] = field(default_factory=dict)
     followers: tuple[Follower, ...] = ()
+    book: Book | None = None
     mtime: float = 0.0
 
     @property
@@ -90,13 +110,14 @@ def parse_snapshot(text: str, *, rules_data: dict | None = None) -> SkyrimState 
     )
     state = SkyrimState()
     followers: list[Follower] = []
+    book_fields: dict[str, str] = {}
     seen_tags: set[str] = set()
     for raw_line in text.splitlines():
         line = raw_line.strip()
         if not line:
             continue
         parts = line.split("|")
-        if _apply_line(parts, state, followers, rules_cfg):
+        if _apply_line(parts, state, followers, book_fields, rules_cfg):
             seen_tags.add(parts[0])
     if "STATE" not in seen_tags or "END" not in seen_tags:
         return None
@@ -105,6 +126,14 @@ def parse_snapshot(text: str, *, rules_data: dict | None = None) -> SkyrimState 
     if state.connected and "PLAYER" not in seen_tags:
         return None
     state.followers = tuple(followers)
+    if "form_id" in book_fields:
+        state.book = Book(
+            form_id=book_fields["form_id"],
+            title=book_fields.get("title", ""),
+            teaches=book_fields.get("teaches", ""),
+            from_world=book_fields.get("from_world") == "1",
+            text=clean_book_text(book_fields.get("text", "")),
+        )
     return state
 
 
@@ -112,6 +141,7 @@ def _apply_line(
     parts: list[str],
     state: SkyrimState,
     followers: list[Follower],
+    book_fields: dict[str, str],
     rules_cfg: dict,
 ) -> bool:
     tag = parts[0]
@@ -163,6 +193,17 @@ def _apply_line(
         case "SKILLS" if len(parts) >= 19:
             keys = rules_cfg["skill_keys"]
             state.skills = {key: _float(parts[idx + 1]) for idx, key in enumerate(keys)}
+            return True
+        case "BOOK" if len(parts) >= 5:
+            book_fields["form_id"] = parts[1]
+            book_fields["title"] = parts[2]
+            book_fields["teaches"] = parts[3]
+            book_fields["from_world"] = parts[4]
+            return True
+        case "BOOKTEXT" if len(parts) >= 2:
+            # BOOKTEXT without a preceding BOOK record is ignored.
+            if "form_id" in book_fields:
+                book_fields["text"] = "|".join(parts[1:])
             return True
         case "FOLLOWER" if len(parts) >= 6:
             followers.append(
