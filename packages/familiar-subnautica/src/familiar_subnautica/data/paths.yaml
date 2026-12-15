@@ -1,0 +1,14 @@
+# Steam/Proton discovery defaults for Subnautica (BepInEx 5 plugin).
+# Override in ~/.config/familiar/data/familiar_subnautica/paths.yaml.
+steam_roots:
+  - ~/.local/share/Steam
+  - ~/.steam/steam
+  - ~/.var/app/com.valvesoftware.Steam/.local/share/Steam
+game_dir_suffix: steamapps/common/Subnautica
+game_exe: Subnautica.exe
+bepinex_core: BepInEx/core/BepInEx.dll
+plugin_dir: BepInEx/plugins/Familiar
+plugin_dll: FamiliarSubnautica.dll
+telemetry_rel_path: BepInEx/plugins/Familiar/telemetry.txt
+stale_after_s: 12
+proton_launch_option: 'WINEDLLOVERRIDES="winhttp=n,b" %command%'

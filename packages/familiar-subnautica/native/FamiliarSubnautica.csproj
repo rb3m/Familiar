@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Read-only telemetry plugin for Subnautica (BepInEx 5, Unity Mono).
+
+    Game API: by default the compile-time reference assemblies come from the
+    Subnautica.GameLibs NuGet package. To compile against a local install instead
+    (e.g. when the package lags a symbol), pass:
+      dotnet build -p:GameManagedDir="/path/to/Subnautica/Subnautica_Data/Managed"
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>FamiliarSubnautica</AssemblyName>
+    <RootNamespace>Familiar.Subnautica</RootNamespace>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(GameManagedDir)' == ''">
+    <PackageReference Include="Subnautica.GameLibs" Version="82304.0.0-r.0" PrivateAssets="all" />
+    <PackageReference Include="UnityEngine.Modules" Version="2019.4.36" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(GameManagedDir)' != ''">
+    <Reference Include="$(GameManagedDir)/Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)/Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)/UnityEngine.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)/UnityEngine.PhysicsModule.dll" Private="false" />
+  </ItemGroup>
+
+</Project>
