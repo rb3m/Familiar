@@ -145,8 +145,10 @@ namespace Familiar.Subnautica
         [HarmonyPatch(typeof(PDAEncyclopedia), nameof(PDAEncyclopedia.Add), typeof(string), typeof(bool))]
         private static class EncyclopediaPatch
         {
-            private static void Postfix(string key)
+            private static void Postfix(string key, bool verbose)
             {
+                if (!verbose)
+                    return;
                 Safe(() => _ring.Add("encyclopedia", key, Language.main.Get("Ency_" + key)));
             }
         }

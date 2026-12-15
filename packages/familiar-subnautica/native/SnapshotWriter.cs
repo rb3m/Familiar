@@ -115,7 +115,8 @@ namespace Familiar.Subnautica
         private static string GameMode()
         {
             var mode = Private.Get(null, typeof(GameModeUtils), "currentGameMode");
-            return mode != null ? mode.ToString() : "unknown";
+            var name = mode != null ? mode.ToString() : "unknown";
+            return name == "None" ? "Survival" : name;
         }
 
         private static void AppendPlayer(StringBuilder sb, Player player)
@@ -197,6 +198,9 @@ namespace Familiar.Subnautica
             var fire = sub.GetComponentInChildren<SubFire>();
             var shield = sub.GetComponentInChildren<CyclopsShieldButton>();
             var sonar = sub.GetComponentInChildren<CyclopsSonarButton>();
+            var crush = sub.GetComponent<CrushDamage>();
+            if (crush == null)
+                crush = sub.GetComponentInChildren<CrushDamage>();
             sb.Append("CYCLOPS|")
                 .Append(motor != null ? motor.cyclopsMotorMode.ToString() : "unknown").Append('|')
                 .Append(B(sub.silentRunning)).Append('|')
@@ -206,7 +210,8 @@ namespace Familiar.Subnautica
                 .Append(B(sub.fireSuppressionState)).Append('|')
                 .Append(B(shield != null && Private.Bool(shield, "active"))).Append('|')
                 .Append(B(sonar != null && Private.Bool(sonar, "sonarActive"))).Append('|')
-                .Append(B(motor != null && motor.engineOn))
+                .Append(B(motor != null && motor.engineOn)).Append('|')
+                .Append(F(crush != null ? crush.crushDepth : 0))
                 .Append('\n');
         }
 

@@ -71,6 +71,7 @@ class CyclopsState:
     shield: bool
     sonar: bool
     engine_on: bool
+    crush_depth_m: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -160,6 +161,8 @@ def parse_snapshot(text: str) -> SubnauticaState | None:
     required = {"FORMAT", "SESSION", "PLAYER", "END"}
     if not required <= seen_tags or state.format_version != SNAPSHOT_FORMAT_VERSION:
         return None
+    if state.game_mode == "None":
+        state.game_mode = "Survival"
     state.events = tuple(events)
     state.connected = True
     return state
@@ -195,6 +198,7 @@ def _apply_line(parts: list[str], state: SubnauticaState, events: list[Subnautic
                 shield=_flag(parts[7]),
                 sonar=_flag(parts[8]),
                 engine_on=_flag(parts[9]),
+                crush_depth_m=_float(parts[10]) if len(parts) >= 11 else 0.0,
             )
         case "BASE" if len(parts) >= 8:
             state.base = BaseState(

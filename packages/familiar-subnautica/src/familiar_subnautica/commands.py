@@ -86,12 +86,13 @@ def _print_cyclops(state: SubnauticaState) -> None:
     if cyclops is None:
         print("Cyclops: (not aboard)")
         return
+    crush = f" | crush {cyclops.crush_depth_m:.0f} m" if cyclops.crush_depth_m > 0 else ""
     print(
         f"Cyclops: {cyclops.speed_mode} | silent {_yes(cyclops.silent)} "
         f"| noise {cyclops.noise:.0f} "
         f"| fires {cyclops.fires} | leaks {cyclops.leaks} "
         f"| fire suppression {_yes(cyclops.fire_suppression)} | shield {_yes(cyclops.shield)} "
-        f"| sonar {_yes(cyclops.sonar)} | engine {_yes(cyclops.engine_on)}"
+        f"| sonar {_yes(cyclops.sonar)} | engine {_yes(cyclops.engine_on)}{crush}"
     )
 
 
