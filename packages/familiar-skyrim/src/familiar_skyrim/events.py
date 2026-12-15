@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 from familiar.interfaces import GameEvent, load_data
 
-from .telemetry import SkyrimState
+from .telemetry import Book, SkyrimState
 
 
 @dataclass
@@ -38,6 +38,7 @@ class EventDetector:
         self._candidate_place = ""
         self._candidate_since = 0.0
         self._last_big_gold_at = 0.0
+        self._seen_books: dict[str, float] = {}
         self._deferred: list[GameEvent] = []
 
     def reset(self) -> None:
@@ -51,6 +52,7 @@ class EventDetector:
         self._seen_places.clear()
         self._current_place = ""
         self._candidate_place = ""
+        self._seen_books.clear()
         self._deferred.clear()
 
     def is_quiet_menu(self, menus: tuple[str, ...]) -> bool:
@@ -87,6 +89,7 @@ class EventDetector:
         self._check_dragon_souls(state, now_dt, events)
         self._check_location(state, now_mono, now_dt, events)
         self._check_gold(state, now_mono, now_dt, events)
+        self._check_book(state, now_mono, now_dt, events)
         self._prev = state
 
         if self.is_quiet_menu(state.menus):
@@ -348,4 +351,66 @@ class EventDetector:
                 },
                 timestamp=now_dt,
             )
+        )
+
+    def _book_teaches(self, teaches: str) -> str:
+        if teaches.startswith("skill:"):
+            return f"the {self._skill_label(teaches[len('skill:') :])} skill"
+        if teaches.startswith("spell:"):
+            return f"the spell {teaches[len('spell:') :]}"
+        return ""
+
+    def _book_excerpt(self, text: str) -> str:
+        limit = int(self._rules["book_excerpt_chars"])
+        if limit <= 0 or len(text) <= limit:
+            return text
+        trimmed = text[:limit]
+        cut = trimmed.rfind(" ")
+        if cut > 0:
+            trimmed = trimmed[:cut]
+        return trimmed.rstrip()
+
+    def _check_book(
+        self, state: SkyrimState, now_mono: float, now_dt: datetime, events: list[GameEvent]
+    ) -> None:
+        assert self._prev is not None
+        book = state.book
+        if book is None:
+            return
+        prev_book = self._prev.book
+        if prev_book is not None and prev_book.form_id == book.form_id:
+            return
+        if book.title in self._rules["book_skip_titles"]:
+            return
+        last_seen = self._seen_books.get(book.form_id, -math.inf)
+        self._seen_books[book.form_id] = now_mono
+        if now_mono - last_seen < float(self._rules["book_repeat_s"]):
+            return
+        events.append(self._book_event(book, now_dt))
+
+    def _book_event(self, book: Book, now_dt: datetime) -> GameEvent:
+        teaches = self._book_teaches(book.teaches)
+        summary = f"The Dragonborn is reading '{book.title}'."
+        if teaches:
+            summary = f"The Dragonborn is reading '{book.title}', which teaches {teaches}."
+        excerpt = self._book_excerpt(book.text)
+        facts = [
+            "Remark briefly on the book: its content, its reputation in Skyrim "
+            "lore, or the skill it teaches. Do not read it aloud."
+        ]
+        if excerpt:
+            facts.append(f"Opening text of the book: {excerpt}")
+        return GameEvent(
+            kind="book_opened",
+            priority="notable",
+            data={
+                "summary": summary,
+                "title": book.title,
+                "teaches": teaches,
+                "from_world": book.from_world,
+                "excerpt": excerpt,
+                "facts": facts,
+                "ttl_s": 60,
+            },
+            timestamp=now_dt,
         )

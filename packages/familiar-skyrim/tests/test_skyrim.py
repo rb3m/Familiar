@@ -32,6 +32,13 @@ STATE|disconnected
 END
 """
 
+BOOK_SNAPSHOT = SAMPLE_SNAPSHOT.replace(
+    "FOLLOWER|Lydia|190|220|1|0",
+    "BOOK|000ED5F8|The Lusty Argonian Maid|skill:Lockpicking|1\n"
+    "BOOKTEXT|<p align=\"center\"><font size='30'>The Lusty Argonian Maid</font>"
+    "<br>Volume 1[pagebreak]  Act   I<br>Scene I",
+).replace("MENUS|Dialogue Menu;HUD Menu", "MENUS|Book Menu;HUD Menu")
+
 
 def test_parse_snapshot_connected_fields():
     state = parse_snapshot(SAMPLE_SNAPSHOT)
@@ -123,6 +130,47 @@ def test_parse_snapshot_optional_records_missing():
     assert state.position is None
     assert state.followers == ()
     assert state.menus == ()
+
+
+def test_parse_snapshot_book_records_clean_markup():
+    state = parse_snapshot(BOOK_SNAPSHOT)
+    assert state is not None
+    assert state.book is not None
+    assert state.book.form_id == "000ED5F8"
+    assert state.book.title == "The Lusty Argonian Maid"
+    assert state.book.teaches == "skill:Lockpicking"
+    assert state.book.from_world is True
+    assert state.book.text == "The Lusty Argonian Maid Volume 1 Act I Scene I"
+
+
+def test_parse_snapshot_book_without_booktext():
+    text = "\n".join(line for line in BOOK_SNAPSHOT.splitlines() if not line.startswith("BOOKTEXT"))
+    state = parse_snapshot(text)
+    assert state is not None
+    assert state.book is not None
+    assert state.book.title == "The Lusty Argonian Maid"
+    assert state.book.text == ""
+
+
+def test_parse_snapshot_booktext_without_book_is_ignored():
+    text = SAMPLE_SNAPSHOT.replace(
+        "FOLLOWER|Lydia|190|220|1|0",
+        "BOOKTEXT|<p>Some orphaned text</p>",
+    )
+    state = parse_snapshot(text)
+    assert state is not None
+    assert state.book is None
+    # No BOOK record at all: book is simply absent.
+    assert parse_snapshot(SAMPLE_SNAPSHOT).book is None
+
+
+def test_probe_output_includes_book_line(tmp_path: Path, capsys):
+    telemetry = tmp_path / "telemetry.txt"
+    telemetry.write_text(BOOK_SNAPSHOT, encoding="utf-8")
+    probe = SkyrimProbe()
+    assert probe.run(Namespace(telemetry_file=str(telemetry)), {}) == 0
+    output = capsys.readouterr().out
+    assert "Book: The Lusty Argonian Maid (000ED5F8, world) | Teaches: skill:Lockpicking" in output
 
 
 def test_telemetry_reader_stale_and_invalid(tmp_path: Path):

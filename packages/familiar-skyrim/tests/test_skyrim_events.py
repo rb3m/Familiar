@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from familiar_skyrim.adapter import SkyrimAdapter
 from familiar_skyrim.events import EventDetector
-from familiar_skyrim.telemetry import SkyrimState, parse_snapshot
+from familiar_skyrim.telemetry import Book, SkyrimState, parse_snapshot
 
 # Skill order: OneHanded TwoHanded Marksman Block Smithing HeavyArmor LightArmor
 # Pickpocket Lockpicking Sneak Alchemy Speechcraft Alteration Conjuration
@@ -80,7 +80,8 @@ def test_quiet_menu_defers_non_critical_and_flushes_after():
     assert detector.is_dialogue(("HUD Menu", "Dialogue Menu")) is True
     assert detector.is_silent_menu(("InventoryMenu", "TweenMenu", "HUD Menu")) is False
     assert detector.is_silent_menu(("Dialogue Menu", "HUD Menu")) is True
-    assert detector.is_silent_menu(("InventoryMenu", "Book Menu")) is True
+    assert detector.is_silent_menu(("InventoryMenu", "Lockpicking Menu")) is True
+    assert detector.is_silent_menu(("Book Menu", "HUD Menu")) is False
     assert detector.is_silent_menu(("HUD Menu",)) is False
 
     detector.update(_base_state())
@@ -241,6 +242,141 @@ def test_big_gold_gain_threshold_and_cooldown():
     now[0] = 133.0
     events = detector.update(_base_state(gold=12763 + 500))
     assert [ev.kind for ev in events] == ["big_gold_gain"]
+
+
+def _book(form_id="000ED5F8", title="The Lusty Argonian Maid", teaches="skill:Lockpicking"):
+    return Book(form_id=form_id, title=title, teaches=teaches, from_world=True, text="")
+
+
+def _long_book():
+    return Book(
+        form_id="000ED5F8",
+        title="The Lusty Argonian Maid",
+        teaches="skill:Lockpicking",
+        from_world=True,
+        text="Words " * 400,  # Well over the excerpt limit.
+    )
+
+
+def test_book_opened_fires_once_and_respects_repeat_window():
+    now = [10.0]
+    detector = EventDetector(clock=lambda: now[0])
+    detector.update(_base_state())
+
+    # Opening a book fires a notable event with excerpt and remark hint.
+    events = detector.update(_base_state(book=_long_book()))
+    assert [ev.kind for ev in events] == ["book_opened"]
+    event = events[0]
+    assert event.priority == "notable"
+    assert event.data["summary"] == (
+        "The Dragonborn is reading 'The Lusty Argonian Maid', which teaches the Lockpicking skill."
+    )
+    assert event.data["title"] == "The Lusty Argonian Maid"
+    assert event.data["teaches"] == "the Lockpicking skill"
+    assert event.data["from_world"] is True
+    excerpt = event.data["excerpt"]
+    assert len(excerpt) <= 800
+    assert excerpt.endswith("Words")
+    assert "Remark briefly on the book" in " ".join(event.data["facts"])
+    # The model only sees summary and facts, so the excerpt must travel in facts.
+    assert any(fact.startswith("Opening text of the book: Words") for fact in event.data["facts"])
+
+    # Same book still open: no repeat.
+    assert detector.update(_base_state(book=_book())) == []
+
+    # Closed and reopened within the repeat window: still quiet.
+    now[0] = 20.0
+    assert detector.update(_base_state()) == []
+    now[0] = 30.0
+    assert detector.update(_base_state(book=_book())) == []
+
+    # Closed and reopened after the repeat window: it fires again.
+    now[0] = 40.0
+    assert detector.update(_base_state()) == []
+    now[0] = 4000.0
+    events = detector.update(_base_state(book=_book()))
+    assert [ev.kind for ev in events] == ["book_opened"]
+
+
+def test_book_opened_switches_to_another_book_and_spell_teaches():
+    now = [10.0]
+    detector = EventDetector(clock=lambda: now[0])
+    detector.update(_base_state())
+    events = detector.update(_base_state(book=_book()))
+    assert [ev.kind for ev in events] == ["book_opened"]
+
+    now[0] = 11.0
+    spell_book = _book(form_id="0009CD51", title="Tome of Fireball", teaches="spell:Fireball")
+    events = detector.update(_base_state(book=spell_book))
+    assert [ev.kind for ev in events] == ["book_opened"]
+    event = events[0]
+    assert event.data["teaches"] == "the spell Fireball"
+    assert "the spell Fireball" in event.data["summary"]
+
+    # A book that teaches nothing has a plain summary and empty teaches.
+    now[0] = 12.0
+    plain = _book(form_id="0001AFDF", title="Brief History of the Empire", teaches="")
+    events = detector.update(_base_state(book=plain))
+    assert [ev.kind for ev in events] == ["book_opened"]
+    assert events[0].data["summary"] == "The Dragonborn is reading 'Brief History of the Empire'."
+    assert events[0].data["teaches"] == ""
+
+
+def test_book_opened_skips_titles_in_skip_list():
+    detector = EventDetector(clock=lambda: 10.0)
+    detector._rules["book_skip_titles"] = ["The Lusty Argonian Maid"]
+    detector.update(_base_state())
+    assert detector.update(_base_state(book=_book())) == []
+    # Other titles still fire.
+    events = detector.update(_base_state(book=_book(form_id="0009CD51", title="Tome of Fireball")))
+    assert [ev.kind for ev in events] == ["book_opened"]
+
+
+def test_book_opened_not_deferred_while_book_menu_open():
+    detector = EventDetector(clock=lambda: 10.0)
+    assert detector.is_quiet_menu(("Book Menu", "HUD Menu")) is False
+    assert detector.is_silent_menu(("Book Menu", "HUD Menu")) is False
+    detector.update(_base_state())
+    events = detector.update(_base_state(menus=("Book Menu", "HUD Menu"), book=_book()))
+    assert [ev.kind for ev in events] == ["book_opened"]
+
+
+def test_book_state_resets_with_session():
+    now = [10.0]
+    detector = EventDetector(clock=lambda: now[0])
+    detector.update(_base_state())
+    assert [ev.kind for ev in detector.update(_base_state(book=_book()))] == ["book_opened"]
+
+    # Disconnect resets; after reseeding the same book fires again immediately.
+    detector.update(SkyrimState(connected=False))
+    now[0] = 20.0
+    assert detector.update(_base_state()) == []
+    events = detector.update(_base_state(book=_book()))
+    assert [ev.kind for ev in events] == ["book_opened"]
+
+
+@pytest.mark.asyncio
+async def test_adapter_not_paused_and_describes_book(tmp_path: Path):
+    telemetry = tmp_path / "telemetry.txt"
+    telemetry.write_text(
+        SAMPLE_SNAPSHOT.replace("MENUS|HUD Menu", "MENUS|Book Menu;HUD Menu").replace(
+            "END",
+            "BOOK|0001AFDF|Brief History of the Empire||0\nBOOKTEXT|<p>A concise history.</p>\nEND",
+        ),
+        encoding="utf-8",
+    )
+    adapter = SkyrimAdapter({"telemetry_file": str(telemetry)})
+    adapter._poll()
+    snap = await adapter.snapshot()
+    assert snap["connected"] is True
+    assert snap["paused"] is False
+    assert snap["driving"] is True
+    assert adapter.watch_sample().valid is True
+    desc = adapter.describe()
+    assert "Reading: 'Brief History of the Empire'." in desc
+    scene = adapter.scene_context()
+    assert scene.frame == desc
+    await adapter.aclose()
 
 
 @pytest.mark.asyncio

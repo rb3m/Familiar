@@ -19,7 +19,17 @@ arrival_settle_s: 2.0
 big_gold_min: 500
 big_gold_cooldown_s: 30.0
 
-# Menus in which conversation with an NPC is happening; also quiet.
+# Book commentary (Book Menu is normal play, so the crew can remark while reading).
+
+# Characters of cleaned book text sent with the book_opened event.
+book_excerpt_chars: 800
+
+# Seconds before the same book form_id may be commented on again.
+book_repeat_s: 3600.0
+
+# Book titles the crew should never comment on (exact match).
+book_skip_titles: []
+
 # Quiet menus where the crew may still banter (sorting loot, reading the map).
 # Events still wait for gameplay, as in every quiet menu.
 banter_menus:
@@ -33,6 +43,7 @@ banter_menus:
   - Crafting Menu
   - TweenMenu
 
+# Menus in which conversation with an NPC is happening; also quiet.
 dialogue_menus:
   - Dialogue Menu
 
@@ -70,7 +81,6 @@ quiet_menus:
   - Lockpicking Menu
   - BarterMenu
   - ContainerMenu
-  - Book Menu
   - Console
   - Crafting Menu
   - Sleep/Wait Menu

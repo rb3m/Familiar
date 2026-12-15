@@ -147,6 +147,8 @@ class SkyrimAdapter:
             lines.append("Status: Currently in combat.")
         if state.sneaking:
             lines.append("Status: Sneaking.")
+        if state.book is not None:
+            lines.append(f"Reading: '{state.book.title}'.")
         return "\n".join(lines)
 
     def scene_context(self) -> SceneContext:

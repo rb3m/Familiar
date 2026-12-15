@@ -38,6 +38,11 @@ def _print_state(state: SkyrimState) -> None:
         f"| Game hour: {state.game_hour:.2f} | Dragon souls: {state.dragon_souls}"
     )
     print(f"Open menus: {', '.join(state.menus) if state.menus else '(none)'}")
+    if state.book is not None:
+        book = state.book
+        teaches = f" | Teaches: {book.teaches}" if book.teaches else ""
+        origin = "world" if book.from_world else "inventory"
+        print(f"Book: {book.title} ({book.form_id}, {origin}){teaches}")
     print(
         f"Cell: {state.cell or '(unnamed)'} | Worldspace: {state.worldspace or '(interior)'} "
         f"| Location: {state.location or '(none)'}"
