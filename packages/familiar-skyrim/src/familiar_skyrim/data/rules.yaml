@@ -30,7 +30,6 @@ book_repeat_s: 3600.0
 # Book titles the crew should never comment on (exact match).
 book_skip_titles: []
 
-# Menus in which conversation with an NPC is happening; also quiet.
 # Quiet menus where the crew may still banter (sorting loot, reading the map).
 # Events still wait for gameplay, as in every quiet menu.
 banter_menus:
@@ -44,6 +43,7 @@ banter_menus:
   - Crafting Menu
   - TweenMenu
 
+# Menus in which conversation with an NPC is happening; also quiet.
 dialogue_menus:
   - Dialogue Menu
 

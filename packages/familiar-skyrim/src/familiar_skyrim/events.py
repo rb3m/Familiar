@@ -393,6 +393,13 @@ class EventDetector:
         summary = f"The Dragonborn is reading '{book.title}'."
         if teaches:
             summary = f"The Dragonborn is reading '{book.title}', which teaches {teaches}."
+        excerpt = self._book_excerpt(book.text)
+        facts = [
+            "Remark briefly on the book: its content, its reputation in Skyrim "
+            "lore, or the skill it teaches. Do not read it aloud."
+        ]
+        if excerpt:
+            facts.append(f"Opening text of the book: {excerpt}")
         return GameEvent(
             kind="book_opened",
             priority="notable",
@@ -401,11 +408,8 @@ class EventDetector:
                 "title": book.title,
                 "teaches": teaches,
                 "from_world": book.from_world,
-                "excerpt": self._book_excerpt(book.text),
-                "facts": [
-                    "Remark briefly on the book: its content, its reputation in Skyrim "
-                    "lore, or the skill it teaches. Do not read it aloud."
-                ],
+                "excerpt": excerpt,
+                "facts": facts,
                 "ttl_s": 60,
             },
             timestamp=now_dt,

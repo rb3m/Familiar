@@ -278,6 +278,8 @@ def test_book_opened_fires_once_and_respects_repeat_window():
     assert len(excerpt) <= 800
     assert excerpt.endswith("Words")
     assert "Remark briefly on the book" in " ".join(event.data["facts"])
+    # The model only sees summary and facts, so the excerpt must travel in facts.
+    assert any(fact.startswith("Opening text of the book: Words") for fact in event.data["facts"])
 
     # Same book still open: no repeat.
     assert detector.update(_base_state(book=_book())) == []
