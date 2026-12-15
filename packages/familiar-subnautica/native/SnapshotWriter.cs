@@ -15,6 +15,8 @@ namespace Familiar.Subnautica
         private readonly EventRing _ring;
         private readonly string _sessionId = Guid.NewGuid().ToString("N").Substring(0, 8);
         private readonly string _tmpPath;
+        private bool _loggedFirstWrite;
+        private float _nextIoWarnTime;
 
         public string TelemetryPath { get; private set; }
 
@@ -58,18 +60,33 @@ namespace Familiar.Subnautica
                     File.Replace(_tmpPath, TelemetryPath, null);
                 else
                     File.Move(_tmpPath, TelemetryPath);
+                if (!_loggedFirstWrite)
+                {
+                    _loggedFirstWrite = true;
+                    Plugin.Log.LogInfo("First telemetry snapshot written.");
+                }
             }
-            catch (IOException)
+            catch (IOException e)
             {
-                // Transient sharing violation: the reader had the file open; retry next tick.
+                WarnIo(e);
             }
-            catch (UnauthorizedAccessException)
+            catch (UnauthorizedAccessException e)
             {
+                WarnIo(e);
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("snapshot failed: " + e.Message);
             }
+        }
+
+        private void WarnIo(Exception e)
+        {
+            var now = Time.realtimeSinceStartup;
+            if (now < _nextIoWarnTime)
+                return;
+            _nextIoWarnTime = now + 30f;
+            Plugin.Log.LogWarning("snapshot I/O retry: " + e.Message);
         }
 
         /// <summary>Returns null when no save is loaded (Player.main is absent), so the last snapshot goes stale.</summary>

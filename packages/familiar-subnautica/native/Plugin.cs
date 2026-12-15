@@ -15,10 +15,8 @@ namespace Familiar.Subnautica
 
         internal static ManualLogSource Log;
         private static float _lastVoiceTime = float.NegativeInfinity;
-
-        private EventRing _ring;
-        private SnapshotWriter _writer;
-        private float _nextTick;
+        private static SnapshotWriter _writer;
+        private static float _nextTick;
 
         /// <summary>Called by the VoiceNotificationManager hook (game thread).</summary>
         internal static void NoteVoice()
@@ -31,23 +29,32 @@ namespace Familiar.Subnautica
             return Time.realtimeSinceStartup - _lastVoiceTime < VoiceWindowSeconds;
         }
 
-        private void Awake()
+        /// <summary>Driven by Player.Update (survives HideManagerGameObject=false) and Plugin.Update.</summary>
+        internal static void Tick()
         {
-            Log = Logger;
-            _ring = new EventRing();
-            _writer = new SnapshotWriter(System.IO.Path.Combine(Paths.PluginPath, "Familiar"), _ring);
-            Hooks.Install(new Harmony(PluginGuid), _ring);
-            Log.LogInfo("Familiar telemetry writing to " + _writer.TelemetryPath);
-        }
-
-        private void Update()
-        {
+            if (_writer == null)
+                return;
             var now = Time.realtimeSinceStartup;
             if (now < _nextTick)
                 return;
             _nextTick = now + IntervalSeconds;
             Hooks.FlushDamage();
             _writer.Write();
+        }
+
+        private void Awake()
+        {
+            gameObject.hideFlags = HideFlags.HideAndDontSave;
+            Log = Logger;
+            var ring = new EventRing();
+            _writer = new SnapshotWriter(System.IO.Path.Combine(Paths.PluginPath, "Familiar"), ring);
+            Hooks.Install(new Harmony(PluginGuid), ring);
+            Log.LogInfo("Familiar telemetry writing to " + _writer.TelemetryPath);
+        }
+
+        private void Update()
+        {
+            Tick();
         }
     }
 }

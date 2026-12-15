@@ -80,6 +80,15 @@ namespace Familiar.Subnautica
             return tech != TechType.None ? tech.ToString() : dealer.name;
         }
 
+        [HarmonyPatch(typeof(Player), nameof(Player.Update))]
+        private static class PlayerUpdatePatch
+        {
+            private static void Postfix()
+            {
+                Safe(Plugin.Tick);
+            }
+        }
+
         [HarmonyPatch(typeof(LiveMixin), nameof(LiveMixin.TakeDamage))]
         private static class TakeDamagePatch
         {
