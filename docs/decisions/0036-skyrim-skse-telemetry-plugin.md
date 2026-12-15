@@ -54,3 +54,18 @@ Options tried or weighed:
   into `familiar.interfaces` when a third pack needs it.
 - Skyrim Platform remains an option if it gains a working 1.7.x build; the snapshot format would
   stay the same.
+
+## Amendment (2026-12-14): book records and the Address Library
+
+SKSE 2.3.1 does not expose which book the Book Menu shows. CommonLibSSE-NG finds it through
+Address Library IDs 405835 (the open `TESObjectBOOK*`) and 405840 (the world reference, null when
+opened from the inventory). The plugin now reads the Address Library file for the running runtime
+(`Data/SKSE/Plugins/versionlib-1-7-104-0.bin`, format 5: a flat table of offsets indexed by ID)
+for those two IDs only, and writes optional `BOOK` and `BOOKTEXT` records while a book is open.
+The snapshot format stays at 1 because older readers ignore unknown records.
+
+- The Address Library is an **optional** dependency: without the file, or with a format the
+  plugin doesn't know, it logs one line and writes every other record as before.
+- Every other address still comes from the pinned SKSE source.
+- The `Book Menu` left the quiet list so the crew can remark while the player reads
+  (`book_opened` event in `familiar-skyrim`).

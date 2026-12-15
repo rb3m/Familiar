@@ -21,7 +21,8 @@ worth mentioning happens: a famous landmark near your truck, fuel running low, a
   through the kRPC mod (enable auto-start servers and auto-accept clients).
   `familiar-skyrim` (early) reads Skyrim Special Edition 1.7.104 through a small SKSE plugin
   built from source (`uv run familiar skyrim-install`, then `skyrim-probe`) and comments on level-ups,
-  dragon souls, skill milestones, hard fights and new places, staying quiet during dialogue.
+  dragon souls, skill milestones, hard fights, new places and the book you are reading, staying
+  quiet during dialogue.
 - **Launcher GUI** (`familiar gui`): pick the game and crew, who takes the controls and who
   plays the music, assign push-to-talk, watch the conversation, and create or edit personas, with optional AI drafting and voice previews.
 - **Desk companion** (`familiar-desk`): a local feed of your surroundings (time of day,

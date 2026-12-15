@@ -67,7 +67,7 @@ Steps, in order:
    economy and military. Needs agy/codex/Copilot consensus and an ADR on the parser and the
    `familiar-paradox` package shape.
 4. **Per-game mods where vision falls short.** Skyrim: started 2026-12-14 as our own SKSE
-   plugin (ADR 0036; probe verified live, adapter and events written, awaiting live). Solasta: Unity Mod Manager mod dumping the combat
+   plugin (ADR 0036; probe verified live, adapter, events and dialogue quiet verified live; book comments awaiting live). Solasta: Unity Mod Manager mod dumping the combat
    log (dice rolls are perfect riff material). RimWorld (C#/Harmony) and Dwarf Fortress (DFHack
    Lua) are drama generators that fit both the advisor and commentator roles.
 Also good copilot fits for M4: racing sims (F1 series and ACC UDP telemetry; race-engineer
