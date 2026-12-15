@@ -1,6 +1,7 @@
 #include "snapshot.h"
 
 #include <cmath>
+#include <format>
 #include <iomanip>
 #include <locale>
 #include <sstream>
@@ -39,6 +40,20 @@ void write_name_record(std::ostream& out, std::string_view record, std::string_v
 }
 
 }  // namespace
+
+std::string_view book_excerpt(std::string_view text)
+{
+    constexpr std::size_t max_bytes = 4096;
+    if (text.size() <= max_bytes) {
+        return text;
+    }
+    auto end = max_bytes;
+    // If the first excluded byte is a continuation, omit its whole character.
+    while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xc0) == 0x80) {
+        --end;
+    }
+    return text.substr(0, end);
+}
 
 std::string format_snapshot(const Snapshot& snapshot)
 {
@@ -86,7 +101,17 @@ std::string format_snapshot(const Snapshot& snapshot)
     for (float skill : snapshot.skills) {
         write_float_field(out, skill);
     }
-    out << "\nEND\n";
+    out << '\n';
+    if (snapshot.book) {
+        const auto& book = *snapshot.book;
+        out << "BOOK|" << std::format("{:08X}", book.form_id) << '|';
+        write_text(out, book.title);
+        out << '|';
+        write_text(out, book.teaches);
+        out << '|' << book.from_world << '\n';
+        write_name_record(out, "BOOKTEXT", book_excerpt(book.text));
+    }
+    out << "END\n";
     return out.str();
 }
 

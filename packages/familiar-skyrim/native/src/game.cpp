@@ -1,4 +1,5 @@
 #include "game.h"
+#include "address_library.h"
 #include "snapshot.h"
 
 #include "skse64/GameData.h"
@@ -18,15 +19,49 @@
 #include <utility>
 
 namespace familiar {
+
+void get_description(TESDescription& description, BSString& text, TESForm& parent, UInt32 field_type);
+
 namespace {
 
 constexpr UInt32 gold_form_id = 0x0000000f;  // Skyrim.esm Gold001
 constexpr UInt32 game_hour_form_id = 0x00000038;  // Skyrim.esm GameHour
 constexpr UInt16 interior_cell = 1;          // CELL DATA flag, TESObjectCELL::unk040
 constexpr std::string_view main_menu = "Main Menu";
+constexpr std::string_view book_menu = "Book Menu";
+
+// AE IDs from CommonLibSSE-NG's BookMenu.cpp (GetTargetForm and GetTargetReference).
+constexpr std::uint32_t book_target_form_id = 405835;
+constexpr std::uint32_t book_target_reference_id = 405840;
+
+struct BookTargets {
+    TESObjectBOOK* const* form{};
+    TESObjectREFR* const* reference{};
+};
+
+BookTargets book_targets;
 
 static_assert(offsetof(TESObjectCELL, unk040) == 0x40);
 static_assert(offsetof(TESObjectCELL, unk048) == 0x48);
+static_assert(offsetof(TESObjectBOOK, description) == 0xa8);
+
+const void* pointer_slot(std::uint32_t rva)
+{
+    if (rva == 0 || rva % alignof(void*) != 0) {
+        return nullptr;
+    }
+    const auto module = RelocationManager::s_baseAddr;
+    const auto address = reinterpret_cast<const void*>(module + rva);
+    MEMORY_BASIC_INFORMATION region{};
+    // The two globals must be in writable data mapped from the game image.
+    if (VirtualQuery(address, &region, sizeof(region)) == 0 ||
+        region.AllocationBase != reinterpret_cast<void*>(module) ||
+        region.Type != MEM_IMAGE || region.State != MEM_COMMIT ||
+        (region.Protect != PAGE_READWRITE && region.Protect != PAGE_WRITECOPY)) {
+        return nullptr;
+    }
+    return address;
+}
 
 std::string utf8_name(const char* name)
 {
@@ -188,8 +223,7 @@ bool is_valid_actor_value(UInt32 id)
     return id < ActorValueList::kNumActorValues;
 }
 
-// The owner is a game subobject with a game-provided vtable.
-void read_actor_values(ActorValueOwner& values, Snapshot& snapshot)
+const auto& actor_value_ids()
 {
     // The first gameplay sample runs on the game thread after a load or new game.
     static const auto ids = [] {
@@ -205,7 +239,13 @@ void read_actor_values(ActorValueOwner& values, Snapshot& snapshot)
         }
         return resolved;
     }();
+    return ids;
+}
 
+// The owner is a game subobject with a game-provided vtable.
+void read_actor_values(ActorValueOwner& values, Snapshot& snapshot)
+{
+    const auto& ids = actor_value_ids();
     const auto pool = [&values](UInt32 id) {
         return is_valid_actor_value(id) ? Pool{values.GetCurrent(id), values.GetMaximum(id)} : Pool{};
     };
@@ -221,7 +261,69 @@ void read_actor_values(ActorValueOwner& values, Snapshot& snapshot)
     }
 }
 
+std::string book_teaches(TESObjectBOOK::Data& data)
+{
+    switch (data.GetSanitizedType()) {
+    case TESObjectBOOK::Data::kType_Spell:
+        if (const auto* spell = data.teaches.spell; spell && spell->formType == kFormType_Spell) {
+            auto name = utf8_name(spell->fullName.name.data);
+            if (!name.empty()) {
+                return "spell:" + name;
+            }
+        }
+        break;
+    case TESObjectBOOK::Data::kType_Skill:
+        if (is_valid_actor_value(data.teaches.skill)) {
+            const auto& ids = actor_value_ids();
+            const auto skill = std::find(ids.begin() + first_skill, ids.end(), data.teaches.skill);
+            if (skill != ids.end()) {
+                return std::string("skill:") + actor_value_names[skill - ids.begin()];
+            }
+        }
+        break;
+    }
+    return {};
+}
+
+std::optional<Book> read_book()
+{
+    auto* book = *book_targets.form;
+    if (book == nullptr || book->formType != kFormType_Book) {
+        return std::nullopt;
+    }
+
+    Book record{
+        .form_id = book->formID,
+        .title = utf8_name(book->fullName.name.data),
+        .teaches = book_teaches(book->data),
+        // The reference global contains a one-pointer smart pointer. Only inspect its null state.
+        .from_world = *book_targets.reference != nullptr,
+    };
+    BSString body;
+    get_description(book->description, body, *book, 'DESC');
+    auto text = utf8_name(body.Get());
+    record.text = book_excerpt(text);
+    return record;
+}
+
 }  // namespace
+
+void initialize_book_telemetry(std::uint32_t runtime_version) noexcept
+{
+    try {
+        AddressLibrary library(runtime_version);
+        const auto* form = pointer_slot(library.rva(book_target_form_id));
+        const auto* reference = pointer_slot(library.rva(book_target_reference_id));
+        if (form && reference) {
+            book_targets = {static_cast<TESObjectBOOK* const*>(form),
+                            static_cast<TESObjectREFR* const*>(reference)};
+            return;
+        }
+    } catch (...) {
+        // A failed optional dependency must not interfere with SKSE plugin loading.
+    }
+    log_error("Book telemetry disabled: Address Library file missing, unsupported, or invalid");
+}
 
 void observe_menus(void (*on_main_menu)() noexcept)
 {
@@ -265,6 +367,13 @@ void read_game(Snapshot& snapshot)
         }
     }
     snapshot.location = cell_location(cell);
+    if (book_targets.form && std::ranges::find(snapshot.menus, book_menu) != snapshot.menus.end()) {
+        try {
+            snapshot.book = read_book();
+        } catch (...) {
+            log_error("Could not read book telemetry");
+        }
+    }
 }
 
 }  // namespace familiar

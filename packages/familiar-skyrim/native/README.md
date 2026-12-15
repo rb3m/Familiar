@@ -39,9 +39,19 @@ names, including mod menus that emit open/close events. Follower records are
 omitted. Plugin errors go to `FamiliarTelemetry.log` in the SKSE log directory
 under Documents.
 
+While the Book Menu is open, `BOOK` reports the book's form ID, title, any
+skill or spell it teaches, and whether it was opened from the world.
+`BOOKTEXT` carries up to 4096 UTF-8 bytes of the book's text with game markup
+preserved. These optional records use the existing `FORMAT|1`.
+
+Book records require the optional Address Library file
+`Data/SKSE/Plugins/versionlib-1-7-104-0.bin` (format 5). If the file is
+unavailable or unsupported, the plugin logs one startup message and
+continues publishing the other records.
+
 The build compiles SKSE's `GameAPI.cpp` and `Relocation.cpp` and generates
-a translation unit from the lookup definitions in SKSE's `GameForms.cpp`
-and `GameData.cpp`. It uses the pinned SKSE runtime-specific headers.
+a translation unit with lookup and book helpers from the pinned SKSE
+sources, including the runtime-specific description function address.
 Make this plugin's source available when
 distributing the DLL, as required by the
 [SKSE readme](https://github.com/ianpatt/skse64/blob/v2.3.1/skse64_readme.txt).
