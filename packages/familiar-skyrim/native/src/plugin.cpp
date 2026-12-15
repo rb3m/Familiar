@@ -301,6 +301,7 @@ __declspec(dllexport) bool SKSEPlugin_Load(const SKSEInterface* skse) noexcept
         FILETIME time;
         GetSystemTimeAsFileTime(&time);
         process_stamp = (std::uint64_t{time.dwHighDateTime} << 32) | time.dwLowDateTime;
+        initialize_book_telemetry(skse->runtimeVersion);
         if (!messaging->RegisterListener(skse->GetPluginHandle(), "SKSE", on_skse_message)) {
             log_error("Could not register the SKSE message listener");
             return false;
