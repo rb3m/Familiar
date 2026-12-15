@@ -16,6 +16,7 @@ from .panel import GuiPanel, PanelError
 from .ptt import PushToTalk
 from .quantity import spoken
 from .service import CompanionService, SceneContext, SceneTopic, ServiceTool, SpeechState
+from .steam import discover_steam_game_dir, steam_libraries
 from .stt import SpeechToText
 from .tts import TextToSpeech
 from .types import AudioChunk, AudioClip, GameEvent, LLMChunk, Message, ToolCall, ToolSpec
@@ -32,6 +33,8 @@ __all__ = [
     "save_user_data",
     "user_data_path",
     "spoken",
+    "discover_steam_game_dir",
+    "steam_libraries",
     "ACTION_STATUSES",
     "ActionSpec",
     "Actuator",
