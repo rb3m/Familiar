@@ -5,6 +5,7 @@
 biomes:
   safeshallows: {name: "Safe Shallows", note: "Calm starter waters around the lifepod.", danger: low}
   kelp: {name: "Kelp Forest", note: "Dense kelp, plentiful fish and good cover.", danger: low}
+  kelpforest: {name: "Kelp Forest", note: "Dense kelp, plentiful fish and good cover.", danger: low}
   grassyplateaus: {name: "Grassy Plateaus", note: "Open seagrass meadows, easy to roam but stalkers are about.", danger: moderate}
   mushroomforest: {name: "Mushroom Forest", note: "Giant mushroom trees and sulphurous spores.", danger: moderate}
   crashzone: {name: "Crash Zone", note: "Wreckage and scorched sand around the fallen ship.", danger: moderate}

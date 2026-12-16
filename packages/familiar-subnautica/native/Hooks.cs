@@ -147,7 +147,7 @@ namespace Familiar.Subnautica
         {
             private static void Postfix(string key, bool verbose)
             {
-                if (!verbose)
+                if (!verbose || string.IsNullOrEmpty(key))
                     return;
                 Safe(() => _ring.Add("encyclopedia", key, Language.main.Get("Ency_" + key)));
             }

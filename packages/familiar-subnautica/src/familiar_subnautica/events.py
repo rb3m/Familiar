@@ -11,6 +11,7 @@ from .telemetry import SubnauticaEvent, SubnauticaState
 # The brief's urgency words mapped onto GameEvent's three priorities.
 _PRIORITY = {"critical": "critical", "high": "notable", "normal": "notable", "low": "ambient"}
 _DEFAULT_TTL_S = 45
+_LEVIATHAN_SCAN_TIERS = {"leviathan", "passive_leviathan"}
 
 
 def _num(value: str, default: float = 0.0) -> float:
@@ -173,6 +174,8 @@ class EventDetector:
         name, tier = self._creature(dealer)
         if tier == "leviathan":
             return self._leviathan_attack(target, name, amount, now)
+        if tier == "passive_leviathan":
+            return None
         if damage_type == "Collide" and target in self._rules["vehicle_targets"]:
             return self._vehicle_bump(target, dealer, name, amount, now)
         if dealer == "none" or damage_type == "Collide":
@@ -211,7 +214,7 @@ class EventDetector:
             target=target,
             creature=name if dealer != "none" else "",
             damage=round(amount),
-            ttl_s=30,
+            ttl_s=20,
         )
 
     def _creature_attack(
@@ -249,7 +252,7 @@ class EventDetector:
                 f"({variant}). Fine to mock or echo it.",
             ],
             category=category,
-            ttl_s=30,
+            ttl_s=20,
         )
 
     def _on_eat(self, raw: SubnauticaEvent, now: float) -> GameEvent | None:
@@ -257,8 +260,8 @@ class EventDetector:
         food, water = _num(_field(raw, 2)), _num(_field(raw, 3))
         rotten = _field(raw, 4) == "1"
         info = self._foods.get(tech, {})
-        notable = bool(info.get("notable", False))
-        if not (rotten or notable) and not self._cooled("eat", self._rules["eat_cooldown_s"], now):
+        bypass_cooldown = rotten or bool(info.get("notable", False))
+        if not bypass_cooldown and not self._cooled("eat", self._rules["eat_cooldown_s"], now):
             return None
         note = str(info.get("note", display or tech))
         facts = [f"Consumed {note}.", f"Food {food:+.0f}, water {water:+.0f}."]
@@ -267,14 +270,14 @@ class EventDetector:
         verb = "drank" if water > food else "ate"
         return self._make(
             "ate_food",
-            "normal" if rotten or notable else "low",
+            "normal" if bypass_cooldown or food > 0 else "low",
             f"The captain {verb} {note}" + (" (rotten)." if rotten else "."),
             facts,
             item=display or tech,
             food=food,
             water=water,
             rotten=rotten,
-            ttl_s=30,
+            ttl_s=15,
         )
 
     def _dedupe_scan(self, key: str, creature_tier: str, now: float) -> bool:
@@ -282,7 +285,7 @@ class EventDetector:
         if now - self._seen_keys.get(key, -math.inf) < self._rules["scan_dedupe_s"]:
             return True
         self._seen_keys[key] = now
-        if creature_tier == "leviathan":
+        if creature_tier in _LEVIATHAN_SCAN_TIERS:
             return False
         return not self._cooled("scan", self._rules["scan_cooldown_s"], now)
 
@@ -293,11 +296,12 @@ class EventDetector:
         label = title or name
         return self._make(
             "scanned",
-            "high" if tier == "leviathan" else "normal",
+            "high" if tier in _LEVIATHAN_SCAN_TIERS else "normal",
             f"Scanned {label}.",
             facts,
             item=label,
             creature_tier=tier,
+            ttl_s=18,
             **data,
         )
 
@@ -313,6 +317,8 @@ class EventDetector:
 
     def _on_encyclopedia(self, raw: SubnauticaEvent, now: float) -> GameEvent | None:
         key, title = _field(raw, 0), _field(raw, 1)
+        if not key or title.startswith("Ency_"):
+            return None
         return self._scan_event(
             key, title, [f"Databank entry unlocked: {title or key}."], databank=True
         )
@@ -347,6 +353,7 @@ class EventDetector:
                 "low",
                 "The captain is waddling around on dry land in swim fins.",
                 [f"Footwear: {state.equipment.foots}.", "Walking on land with fins is comical."],
+                ttl_s=25,
             )
         )
 
@@ -512,7 +519,7 @@ class EventDetector:
 
     def _check_biome(self, state: SubnauticaState, now: float, events: list[GameEvent]) -> None:
         key = _biome_key(state.biome)
-        if not key:
+        if not key or key in self._rules.get("ignore_biomes", ()):
             return
         if key == self._current_biome:
             self._candidate_biome = ""
@@ -545,6 +552,6 @@ class EventDetector:
                 biome=name,
                 danger=danger,
                 depth_m=round(state.depth_m),
-                ttl_s=60,
+                ttl_s=20,
             )
         )

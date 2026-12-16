@@ -170,6 +170,7 @@ def test_creature_attack_vs_vehicle_bump():
     events = detector.update(make_state(), (scrape,))
     assert kinds(events) == ["vehicle_bump"]
     assert "scraped terrain" in events[0].data["summary"]
+    assert events[0].data["ttl_s"] == 20
 
     clock.now += 50
     fish = raw("damage", "exosuit", "Boneshark", "Collide", "4", "1")
@@ -193,6 +194,7 @@ def test_cyclops_welcome_variants_and_cooldown():
     assert kinds(events) == ["cyclops_welcome"]
     assert "Welcome aboard, Captain." in events[0].data["facts"][0]
     assert "problem" in events[0].data["facts"][0]
+    assert events[0].data["ttl_s"] == 20
     assert detector.update(make_state(), (welcome,)) == []
     clock.now += 121
     assert kinds(detector.update(make_state(), (welcome,))) == ["cyclops_welcome"]
@@ -258,6 +260,7 @@ def test_fins_on_land_settles_then_respects_repeat():
     events = detector.update(land_state())
     assert kinds(events) == ["fins_on_land"]
     assert events[0].priority == "ambient"
+    assert events[0].data["ttl_s"] == 25
     clock.now += 100
     assert detector.update(land_state()) == []
     # Leaving land and returning restarts the settle timer but not the repeat cooldown.
@@ -299,14 +302,30 @@ def test_eating_rotten_and_reclaimed_water_are_normal_priority():
     assert "rotten" in events[0].data["summary"]
 
 
-def test_ordinary_food_is_ambient_and_cooled_down():
+def test_cooked_fish_is_notable_and_shares_cooldown_with_ambient_water():
     detector, clock = seeded()
-    block = raw("eat", "NutrientBlock", "Nutrient Block", "30", "-5", "0")
-    events = detector.update(make_state(), (block,))
+    meal = raw("eat", "CookedBoomerang", "Boomerang", "21", "3", "0")
+    water = raw("eat", "FilteredWater", "Filtered Water", "0", "20", "0")
+    events = detector.update(make_state(), (meal,))
+    assert kinds(events) == ["ate_food"]
+    assert events[0].priority == "notable"
+    assert events[0].data["summary"] == "The captain ate cooked boomerang."
+    assert events[0].data["ttl_s"] == 15
+
+    clock.now += 179
+    assert detector.update(make_state(), (meal, water)) == []
+    clock.now += 1
+    events = detector.update(make_state(), (water,))
+    assert kinds(events) == ["ate_food"]
     assert events[0].priority == "ambient"
-    assert detector.update(make_state(), (block,)) == []
-    clock.now += 91
-    assert kinds(detector.update(make_state(), (block,))) == ["ate_food"]
+    assert detector.update(make_state(), (meal,)) == []
+
+    raw_fish = raw("eat", "Reginald", "Reginald", "25", "-8", "0")
+    rotten = raw("eat", "CookedBoomerang", "Boomerang", "3", "-2", "1")
+    reclaimed = raw("eat", "WaterFiltrationSuitWater", "Water", "0", "10", "0")
+    events = detector.update(make_state(), (raw_fish, rotten, reclaimed))
+    assert kinds(events) == ["ate_food"] * 3
+    assert [event.priority for event in events] == ["notable"] * 3
 
 
 def test_scan_dedupe_and_cooldown():
@@ -315,6 +334,7 @@ def test_scan_dedupe_and_cooldown():
     events = detector.update(make_state(), (scan,))
     assert kinds(events) == ["scanned"]
     assert events[0].priority == "notable"
+    assert events[0].data["ttl_s"] == 18
     assert detector.update(make_state(), (scan,)) == []
     clock.now += 6
     other = raw("scan", "Boomerang", "Boomerang", "0", "0", "1")
@@ -339,6 +359,36 @@ def test_encyclopedia_unlock():
     events = detector.update(make_state(), (raw("encyclopedia", "Aurora", "The Aurora"),))
     assert kinds(events) == ["scanned"]
     assert "Databank entry unlocked: The Aurora." in events[0].data["facts"]
+
+
+def test_invalid_encyclopedia_unlocks_do_not_consume_scan_cooldown():
+    detector, _ = seeded()
+    invalid = (
+        raw("encyclopedia", "", "Ency_"),
+        raw("encyclopedia", "", "Missing key"),
+        raw("encyclopedia", "Aurora", "Ency_"),
+        raw("encyclopedia", "Aurora", "Ency_Aurora"),
+    )
+    assert detector.update(make_state(), invalid) == []
+    valid = raw("encyclopedia", "Aurora", "The Aurora")
+    assert kinds(detector.update(make_state(), (valid,))) == ["scanned"]
+
+
+def test_passive_leviathan_damage_is_ignored_and_scans_bypass_cooldown():
+    detector, _ = seeded()
+    first = raw("scan", "Peeper", "Peeper", "0", "0", "1")
+    assert kinds(detector.update(make_state(), (first,))) == ["scanned"]
+    for creature in ("Reefback", "SeaTreader"):
+        collision = raw("damage", "seamoth", creature, "Collide", "8", "1")
+        damage = raw("damage", "player", creature, "Normal", "10", "1")
+        assert detector.update(make_state(), (collision, damage)) == []
+
+        scan = raw("scan", creature, "", "0", "0", "1")
+        events = detector.update(make_state(), (scan,))
+        assert kinds(events) == ["scanned"]
+        assert events[0].priority == "notable"
+        assert events[0].data["creature_tier"] == "passive_leviathan"
+        assert detector.update(make_state(), (scan,)) == []
 
 
 def test_crush_depth_warning_and_exceeded():
@@ -404,12 +454,38 @@ def test_biome_debounce_cooldown_and_priority():
     assert kinds(events) == ["biome_entered"]
     assert events[0].priority == "notable"
     assert events[0].data["biome"] == "Kelp Forest"
+    assert events[0].data["ttl_s"] == 20
 
     # Flicker back to the starting biome inside its repeat window: no event.
     shallows = make_state(biome="safeShallows_Grass")
     detector.update(shallows)
     clock.now += 5
     assert detector.update(shallows) == []
+
+
+def test_lifepod_is_ignored_during_kelp_forest_transition():
+    detector, clock = seeded()
+    lifepod = make_state(biome="Lifepod")
+    kelp = make_state(biome="kelpForest")
+    assert detector.update(lifepod) == []
+    clock.now += 5
+    assert detector.update(lifepod) == []
+
+    assert detector.update(kelp) == []
+    clock.now += 2
+    assert detector.update(lifepod) == []
+    clock.now += 2
+    events = detector.update(kelp)
+    assert kinds(events) == ["biome_entered"]
+    assert events[0].data["biome"] == "Kelp Forest"
+
+    clock.now += 601
+    assert detector.update(lifepod) == []
+    clock.now += 5
+    assert detector.update(lifepod) == []
+    assert detector.update(kelp) == []
+    clock.now += 5
+    assert detector.update(kelp) == []
 
 
 def test_biome_flicker_is_debounced():
