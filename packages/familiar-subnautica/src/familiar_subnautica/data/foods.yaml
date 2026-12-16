@@ -1,5 +1,5 @@
-# Notable Subnautica consumables, keyed by TechType name. notable: true always gets a
-# comment; the rest are subject to the eat cooldown. Override in
+# Subnautica consumables, keyed by TechType name. notable: true bypasses the eat cooldown.
+# Override in
 # ~/.config/familiar/data/familiar_subnautica/foods.yaml.
 
 foods:
@@ -9,11 +9,35 @@ foods:
   Boomerang: {note: "raw boomerang", notable: true}
   Garryfish: {note: "raw garryfish", notable: true}
   Hoopfish: {note: "raw hoopfish", notable: true}
+  Hoverfish: {note: "raw hoverfish", notable: true}
+  Holefish: {note: "raw holefish", notable: true}
+  Eyeye: {note: "raw eyeye", notable: true}
+  Spadefish: {note: "raw spadefish", notable: true}
+  Reginald: {note: "raw reginald", notable: true}
+  Oculus: {note: "raw oculus", notable: true}
   CookedReginald: {note: "cooked reginald", notable: false}
   CuredReginald: {note: "cured reginald", notable: false}
   CookedPeeper: {note: "cooked peeper", notable: false}
   CuredPeeper: {note: "cured peeper", notable: false}
   CookedOculus: {note: "cooked oculus", notable: false}
+  CookedBoomerang: {note: "cooked boomerang", notable: false}
+  CuredBoomerang: {note: "cured boomerang", notable: false}
+  CookedHoverfish: {note: "cooked hoverfish", notable: false}
+  CuredHoverfish: {note: "cured hoverfish", notable: false}
+  CookedGarryfish: {note: "cooked garryfish", notable: false}
+  CuredGarryfish: {note: "cured garryfish", notable: false}
+  CookedBladderfish: {note: "cooked bladderfish", notable: false}
+  CuredBladderfish: {note: "cured bladderfish", notable: false}
+  CookedHolefish: {note: "cooked holefish", notable: false}
+  CuredHolefish: {note: "cured holefish", notable: false}
+  CookedHoopfish: {note: "cooked hoopfish", notable: false}
+  CuredHoopfish: {note: "cured hoopfish", notable: false}
+  CookedEyeye: {note: "cooked eyeye", notable: false}
+  CuredEyeye: {note: "cured eyeye", notable: false}
+  CookedSpadefish: {note: "cooked spadefish", notable: false}
+  CuredSpadefish: {note: "cured spadefish", notable: false}
+  CookedSpinefish: {note: "cooked spinefish", notable: false}
+  CuredSpinefish: {note: "cured spinefish", notable: false}
   NutrientBlock: {note: "a nutrient block", notable: false}
   Marblemelon: {note: "a marblemelon", notable: false}
   BulboTreePiece: {note: "a piece of bulbo tree", notable: false}

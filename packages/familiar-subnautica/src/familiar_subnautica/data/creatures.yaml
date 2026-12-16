@@ -7,8 +7,8 @@ creatures:
   GhostLeviathan: {name: "Ghost Leviathan", tier: leviathan}
   GhostLeviathanJuvenile: {name: "Ghost Leviathan juvenile", tier: leviathan}
   SeaDragon: {name: "Sea Dragon Leviathan", tier: leviathan}
-  Reefback: {name: "Reefback Leviathan", tier: leviathan}
-  SeaTreader: {name: "Sea Treader Leviathan", tier: leviathan}
+  Reefback: {name: "Reefback Leviathan", tier: passive_leviathan}
+  SeaTreader: {name: "Sea Treader Leviathan", tier: passive_leviathan}
   Stalker: {name: "Stalker", tier: predator}
   Sandshark: {name: "Sandshark", tier: predator}
   Boneshark: {name: "Boneshark", tier: predator}

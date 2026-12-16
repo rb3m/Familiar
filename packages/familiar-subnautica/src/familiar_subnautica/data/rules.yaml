@@ -25,14 +25,15 @@ crush_recover_margin_m: 40
 # Settle times and cooldowns (seconds).
 biome_settle_s: 4.0
 biome_repeat_s: 600.0
+ignore_biomes: [lifepod]
 fins_on_land_settle_s: 6.0
 fins_on_land_repeat_s: 1800.0
 creature_attack_cooldown_s: 30.0
 leviathan_attack_cooldown_s: 20.0
 bump_min_damage: 1.0
 bump_cooldown_s: 45.0
-eat_cooldown_s: 90.0
-# Minimum gap between ordinary scan/databank comments (leviathans always pass).
+eat_cooldown_s: 180.0
+# Minimum gap between ordinary scan/databank comments (leviathan scans bypass it).
 scan_cooldown_s: 20.0
 # The same scan/databank key inside this window is a duplicate.
 scan_dedupe_s: 5.0
