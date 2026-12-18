@@ -16,6 +16,10 @@ skill_milestone_step: 25
 arrival_repeat_s: 600.0
 arrival_settle_s: 2.0
 
+radio_daydream_min_uptime_s: 900.0
+radio_daydream_cooldown_s: 2700.0
+radio_daydream_chance: 0.25
+
 big_gold_min: 500
 big_gold_cooldown_s: 30.0
 

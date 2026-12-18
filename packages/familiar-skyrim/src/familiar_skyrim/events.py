@@ -1,6 +1,7 @@
 """Event detection for Skyrim Special Edition telemetry transitions."""
 
 import math
+import random
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -23,8 +24,9 @@ class _CombatTracker:
 class EventDetector:
     """Turns Skyrim telemetry snapshots into Familiar GameEvents."""
 
-    def __init__(self, *, clock=time.monotonic) -> None:
+    def __init__(self, *, clock=time.monotonic, rng: random.Random | None = None) -> None:
         self._clock = clock
+        self._rng = rng if rng is not None else random.Random()
         self._rules = load_data("familiar_skyrim", "rules").value
         self._skills = load_data("familiar_skyrim", "skills").value.get("skills", {})
         self._seeded = False
@@ -37,6 +39,8 @@ class EventDetector:
         self._current_place = ""
         self._candidate_place = ""
         self._candidate_since = 0.0
+        self._daydream_eligible_at = 0.0
+        self._daydream_check_at = 0.0
         self._last_big_gold_at = 0.0
         self._seen_books: dict[str, float] = {}
         self._deferred: list[GameEvent] = []
@@ -52,6 +56,8 @@ class EventDetector:
         self._seen_places.clear()
         self._current_place = ""
         self._candidate_place = ""
+        self._daydream_eligible_at = 0.0
+        self._daydream_check_at = 0.0
         self._seen_books.clear()
         self._deferred.clear()
 
@@ -87,7 +93,7 @@ class EventDetector:
         self._check_level_up(state, now_dt, events)
         self._check_skill_milestones(state, now_dt, events)
         self._check_dragon_souls(state, now_dt, events)
-        self._check_location(state, now_mono, now_dt, events)
+        arrived = self._check_location(state, now_mono, now_dt, events)
         self._check_gold(state, now_mono, now_dt, events)
         self._check_book(state, now_mono, now_dt, events)
         self._prev = state
@@ -95,6 +101,7 @@ class EventDetector:
         if self.is_quiet_menu(state.menus):
             self._deferred.extend(ev for ev in events if ev.priority != "critical")
             return [ev for ev in events if ev.priority == "critical"]
+        self._check_radio_daydream(state, arrived, now_mono, now_dt, events)
         if not self._deferred:
             return events
         flushed = [*self._deferred, *events]
@@ -107,6 +114,7 @@ class EventDetector:
         self._prev = state
         self._player_low = state.hp_pct <= self._rules["player_low_hp_pct"]
         self._skills_at_last_level = dict(state.skills)
+        self._daydream_eligible_at = now_mono + float(self._rules["radio_daydream_min_uptime_s"])
         self._current_place = state.location or state.cell
         if self._current_place:
             self._seen_places[self._current_place] = now_mono
@@ -295,25 +303,26 @@ class EventDetector:
 
     def _check_location(
         self, state: SkyrimState, now_mono: float, now_dt: datetime, events: list[GameEvent]
-    ) -> None:
+    ) -> bool:
+        """Track settled places and report arrivals, including recent revisits."""
         place = state.location or state.cell
         if not place:
-            return
+            return False
         if place == self._current_place:
             self._candidate_place = ""
-            return
+            return False
         if place != self._candidate_place:
             self._candidate_place = place
             self._candidate_since = now_mono
-            return
+            return False
         if now_mono - self._candidate_since < float(self._rules["arrival_settle_s"]):
-            return
+            return False
         self._current_place = place
         self._candidate_place = ""
         last_seen = self._seen_places.get(place, -math.inf)
         self._seen_places[place] = now_mono
         if now_mono - last_seen < float(self._rules["arrival_repeat_s"]):
-            return
+            return True
         events.append(
             GameEvent(
                 kind="location_arrival",
@@ -324,6 +333,45 @@ class EventDetector:
                     "memory_salience": 0.5,
                     "memory_arrival": True,
                     "ttl_s": 45,
+                },
+                timestamp=now_dt,
+            )
+        )
+        return True
+
+    def _check_radio_daydream(
+        self,
+        state: SkyrimState,
+        arrived: bool,
+        now_mono: float,
+        now_dt: datetime,
+        events: list[GameEvent],
+    ) -> None:
+        if state.in_combat or now_mono < self._daydream_eligible_at:
+            return
+        place = state.location or state.cell
+        if not place or place != self._current_place:
+            return
+        if not arrived and now_mono < self._daydream_check_at:
+            return
+        self._daydream_check_at = now_mono + float(self._rules["radio_daydream_cooldown_s"])
+        if self._rng.random() >= float(self._rules["radio_daydream_chance"]):
+            return
+        self._daydream_eligible_at = self._daydream_check_at
+        region = state.worldspace or "Skyrim"
+        setting = f"{place} in {region}" if place != region else place
+        events.append(
+            GameEvent(
+                kind="radio_daydream",
+                priority="ambient",
+                data={
+                    "summary": (
+                        f"An oldies radio station would be a great idea here at {setting}. "
+                        "Wonder what Mr. New Vegas or Three Dog would make of this place."
+                    ),
+                    "speaker": "dj",
+                    "place": place,
+                    "region": region,
                 },
                 timestamp=now_dt,
             )

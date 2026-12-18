@@ -1,6 +1,8 @@
 """Tests for the Skyrim Special Edition event detector and adapter."""
 
 from pathlib import Path
+from random import Random
+from unittest.mock import Mock
 
 import pytest
 from familiar_skyrim.adapter import SkyrimAdapter
@@ -244,6 +246,111 @@ def test_big_gold_gain_threshold_and_cooldown():
     assert [ev.kind for ev in events] == ["big_gold_gain"]
 
 
+def test_radio_daydream_waits_for_session_uptime_and_resets_on_reload():
+    now = [10.0]
+    rng = Mock(spec=Random)
+    rng.random.return_value = 0.1
+    detector = EventDetector(clock=lambda: now[0], rng=rng)
+    detector.update(_base_state())
+
+    now[0] = 909.5
+    assert detector.update(_base_state()) == []
+    rng.random.assert_not_called()
+    now[0] = 910.0
+    assert [ev.kind for ev in detector.update(_base_state())] == ["radio_daydream"]
+
+    reloaded = _base_state(session_id="reload")
+    now[0] = 920.0
+    assert detector.update(reloaded) == []
+    now[0] = 1819.5
+    assert detector.update(reloaded) == []
+    now[0] = 1820.0
+    assert [ev.kind for ev in detector.update(reloaded)] == ["radio_daydream"]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"in_combat": True},
+        {"menus": ("InventoryMenu", "HUD Menu")},
+        {"location": "", "cell": ""},
+    ],
+)
+def test_radio_daydream_skips_ineligible_ticks(overrides):
+    now = [10.0]
+    rng = Mock(spec=Random)
+    rng.random.return_value = 0.1
+    detector = EventDetector(clock=lambda: now[0], rng=rng)
+    detector.update(_base_state())
+
+    now[0] = 910.0
+    assert detector.update(_base_state(**overrides)) == []
+    rng.random.assert_not_called()
+    now[0] = 910.5
+    assert [ev.kind for ev in detector.update(_base_state())] == ["radio_daydream"]
+
+
+def test_radio_daydream_rolls_on_settled_arrival_and_routes_to_dj():
+    now = [10.0]
+    detector = EventDetector(clock=lambda: now[0], rng=Random(1))
+    detector.update(_base_state())
+
+    arrived = _base_state(location="Sovngarde", worldspace="Aetherius")
+    now[0] = 910.0
+    assert detector.update(arrived) == []
+    now[0] = 911.5
+    assert detector.update(arrived) == []
+    now[0] = 912.0
+    arrival, event = detector.update(arrived)
+    assert arrival.kind == "location_arrival"
+    assert event.kind == "radio_daydream"
+    assert event.priority == "ambient"
+    assert event.data["speaker"] == "dj"
+    assert event.data["place"] == "Sovngarde"
+    assert event.data["region"] == "Aetherius"
+    for phrase in ("oldies radio station", "Sovngarde", "Aetherius", "Mr. New Vegas", "Three Dog"):
+        assert phrase in event.data["summary"]
+
+
+def test_radio_daydream_cooldown_blocks_even_new_arrivals():
+    now = [10.0]
+    rng = Mock(spec=Random)
+    rng.random.return_value = 0.1
+    detector = EventDetector(clock=lambda: now[0], rng=rng)
+    detector.update(_base_state())
+
+    now[0] = 910.0
+    assert [ev.kind for ev in detector.update(_base_state())] == ["radio_daydream"]
+    now[0] = 920.0
+    arrived = _base_state(location="Dragonsreach")
+    assert detector.update(arrived) == []
+    now[0] = 922.0
+    assert [ev.kind for ev in detector.update(arrived)] == ["location_arrival"]
+    now[0] = 3609.5
+    assert detector.update(arrived) == []
+    rng.random.assert_called_once()
+    now[0] = 3610.0
+    assert [ev.kind for ev in detector.update(arrived)] == ["radio_daydream"]
+
+
+def test_radio_daydream_failed_roll_advances_fallback_timer():
+    now = [10.0]
+    rng = Mock(spec=Random)
+    rng.random.side_effect = [0.25, 0.1]
+    detector = EventDetector(clock=lambda: now[0], rng=rng)
+    detector.update(_base_state())
+
+    now[0] = 910.0
+    assert detector.update(_base_state()) == []
+    now[0] = 910.5
+    assert detector.update(_base_state()) == []
+    now[0] = 3609.5
+    assert detector.update(_base_state()) == []
+    rng.random.assert_called_once()
+    now[0] = 3610.0
+    assert [ev.kind for ev in detector.update(_base_state())] == ["radio_daydream"]
+
+
 def _book(form_id="000ED5F8", title="The Lusty Argonian Maid", teaches="skill:Lockpicking"):
     return Book(form_id=form_id, title=title, teaches=teaches, from_world=True, text="")
 
@@ -260,7 +367,7 @@ def _long_book():
 
 def test_book_opened_fires_once_and_respects_repeat_window():
     now = [10.0]
-    detector = EventDetector(clock=lambda: now[0])
+    detector = EventDetector(clock=lambda: now[0], rng=Random(0))
     detector.update(_base_state())
 
     # Opening a book fires a notable event with excerpt and remark hint.
