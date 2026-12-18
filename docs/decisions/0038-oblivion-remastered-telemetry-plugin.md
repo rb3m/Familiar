@@ -33,11 +33,14 @@ Options weighed:
 1. **Own OBSE64 plugin `FamiliarTelemetry.dll`** in `packages/familiar-oblivion/native/`, built
    from pinned `libxse/commonlibob64` (with its `commonlib-shared` submodule) and `gabime/spdlog`
    (`v1.16.0`), fetched by `build.py` into `.deps/` and never vendored.
-2. **Main-thread polling via vtable hook:** OBSE64 exposes `Messaging` and `Trampoline` interfaces
-   but no `TaskInterface`. The plugin writes an initial `STATE|disconnected` snapshot on OBSE load
-   (so `oblivion-probe` confirms the DLL loaded even on the title screen before any save exists),
-   and hooks `RE::PlayerCharacter::Update` on the main thread, throttling atomic pipe-delimited
-   snapshot writes (`FORMAT|1` ... `END`) to every 0.5 s into
+2. **Main-thread polling via `UE::AsyncTask`:** OBSE64 exposes `Messaging` and `Trampoline`
+   interfaces but no `TaskInterface`, and `PlayerCharacter::Update` is not dispatched through
+   `VTABLE::PlayerCharacter[0]` slot `0x99`. Instead, `CommonLibOB64` exposes Unreal's native
+   `UE::AsyncTask(UE::ENamedThreads::GameThread, ...)` (Address Library ID `106836`). The plugin
+   writes an initial `STATE|disconnected` snapshot on OBSE load (so `oblivion-probe` confirms the
+   DLL loaded even on the title screen before any save exists), and runs a 500 ms timer thread that
+   dispatches sampling onto `GameThread` (guarded by an in-flight atomic flag), writing atomic
+   pipe-delimited snapshots (`FORMAT|1` ... `END`) into
    `OblivionRemastered/Binaries/Win64/OBSE/Plugins/Familiar/telemetry.txt`.
 3. **Same Linux cross-compilation toolchain as Skyrim:** `clang-cl`, `lld-link`, and MSVC CRT/SDK
    from `xwin`, with a standalone `formatter_test.exe` run under Wine as part of `build.py`.

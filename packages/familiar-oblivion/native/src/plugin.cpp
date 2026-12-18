@@ -3,38 +3,31 @@
 
 #include <OBSE/OBSE.h>
 #include <RE/Oblivion.h>
+#include <UE/UnrealGlobal.h>
 
 #include <windows.h>
 
 // wingdi.h defines ERROR as 0, which breaks REX::ERROR.
 #undef ERROR
 
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <format>
 #include <mutex>
-#include <optional>
 #include <string>
+#include <thread>
 
 namespace familiar {
 namespace {
 
-using Clock = std::chrono::steady_clock;
-
 constexpr auto period = std::chrono::milliseconds(500);
-// OBSE sends no load-game or new-game message. Update stops running while the main menu or
-// a load is up, so a long gap between updates marks the start of a new play session.
-constexpr auto session_gap = std::chrono::seconds(3);
-constexpr std::size_t player_update_slot = 0x99;  // PlayerCharacter::Update in RE/P/PlayerCharacter.h
 
-using UpdateFn = void (*)(RE::PlayerCharacter*, float);
-
-UpdateFn original_update{};
 std::filesystem::path telemetry_dir;
 std::uint64_t process_stamp{};
 std::uint64_t session_counter{};
-std::optional<Clock::time_point> last_update;
-Clock::time_point next_write{};
+bool was_connected = false;
+std::atomic<bool> task_pending{false};
 DWORD last_error = ERROR_SUCCESS;
 
 std::string session_id()
@@ -112,53 +105,56 @@ void write_disconnected()
     write_snapshot(snapshot);
 }
 
-void sample()
+void sample_on_game_thread()
 {
-    const auto now = Clock::now();
-    if (!last_update || now - *last_update > session_gap) {
-        ++session_counter;
-        next_write = now;
-    }
-    last_update = now;
-    if (now < next_write) {
-        return;
-    }
-    next_write = now + period;
-
     Snapshot snapshot;
     if (!read_game(snapshot)) {
         snapshot = Snapshot{};
     }
+    if (snapshot.connected && !was_connected) {
+        ++session_counter;
+    }
+    was_connected = snapshot.connected;
     write_snapshot(snapshot);
 }
 
-void update_player(RE::PlayerCharacter* player, float delta)
+void start_poller()
 {
-    original_update(player, delta);
-    try {
-        sample();
-    } catch (...) {
-        REX::ERROR("Telemetry sampling threw an exception");
-    }
-}
-
-void install_update_hook()
-{
-    REL::Relocation<std::uintptr_t> vtable{RE::VTABLE::PlayerCharacter[0]};
-    original_update = reinterpret_cast<UpdateFn>(vtable.write_vfunc(player_update_slot, &update_player));
+    REX::INFO("Starting UE GameThread telemetry poller");
+    std::thread([]() {
+        for (;;) {
+            std::this_thread::sleep_for(period);
+            bool expected = false;
+            if (!task_pending.compare_exchange_strong(expected, true)) {
+                continue;
+            }
+            const bool queued = UE::AsyncTask(UE::ENamedThreads::GameThread, []() {
+                try {
+                    sample_on_game_thread();
+                } catch (...) {
+                    REX::ERROR("Telemetry sampling threw an exception");
+                }
+                task_pending.store(false);
+            });
+            if (!queued) {
+                task_pending.store(false);
+            }
+        }
+    }).detach();
 }
 
 void OBSEAPI on_message(OBSE::MessagingInterface::Message* message)
 {
-    static std::once_flag hook_installed;
+    static std::once_flag poller_started;
     if (!message || (message->type != OBSE::MessagingInterface::kPostLoad &&
+                     message->type != OBSE::MessagingInterface::kPostPostLoad &&
                      message->type != OBSE::MessagingInterface::kDataLoaded)) {
         return;
     }
     try {
         // Written before any save loads so a probe sees the plugin on the title screen.
         write_disconnected();
-        std::call_once(hook_installed, install_update_hook);
+        std::call_once(poller_started, start_poller);
     } catch (...) {
         REX::ERROR("Could not handle an OBSE lifecycle message");
     }
