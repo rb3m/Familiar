@@ -11,7 +11,7 @@ FORMAT|1
 SESSION|abc123
 STATE|connected
 PLAYER|100|100|50|50|100|100|10|1000|0|0|0|12.0|0|0|0|0|0|0|0|0
-MENUS|1|
+MENUS|0|
 CELL|LOC_FN_ImperialDungeon01
 WORLD|Tamriel
 REGION|Heartlands
@@ -85,9 +85,21 @@ def test_seed_and_session_change_are_silent():
 
 def test_quiet_rules():
     detector, _ = _seeded()
-    assert not detector.is_quiet(_state())
+    assert not detector.is_quiet(_state(menu_mode=0))
+    assert not detector.is_silent(_state(menu_mode=0))
+    assert detector.is_quiet(_state(menu_mode=1))
+    assert not detector.is_silent(_state(menu_mode=1))
     assert detector.is_quiet(_state(menu_mode=2))
+    assert detector.is_silent(_state(menu_mode=2))
     assert detector.is_quiet(_state(menus=("InventoryMenu",)))
+
+
+def test_exterior_wilderness_falls_back_to_region_and_worldspace():
+    detector, _ = _seeded()
+    assert detector.place_name(_state(cell="", region="Heartlands", worldspace="Tamriel")) == (
+        "Heartlands"
+    )
+    assert detector.place_name(_state(cell="", region="", worldspace="Tamriel")) == "Tamriel"
     assert detector.is_silent(_state(menu_mode=2))
     assert not detector.is_silent(_state(menus=("HUDMenu",)))
 

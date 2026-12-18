@@ -67,7 +67,10 @@ class EventDetector:
         self._reset_state()
 
     def place_name(self, state: OblivionState) -> str:
-        return format_place_name(state.cell, self._place_names)
+        for raw in (state.cell, state.region, state.worldspace):
+            if raw:
+                return format_place_name(raw, self._place_names)
+        return ""
 
     def is_quiet(self, state: OblivionState) -> bool:
         if state.menu_mode not in self._rules["gameplay_menu_modes"]:
@@ -76,8 +79,14 @@ class EventDetector:
         return any(menu in quiet for menu in state.menus)
 
     def is_silent(self, state: OblivionState) -> bool:
-        """True when banter should stay silent (paused or in a quiet menu)."""
-        return self.is_quiet(state)
+        """True when banter should stay silent (pause/dialogue menus, not inventory/map)."""
+        allowed = set(self._rules["gameplay_menu_modes"]) | set(
+            self._rules.get("banter_menu_modes", [])
+        )
+        if state.menu_mode not in allowed:
+            return True
+        quiet = set(self._rules["quiet_menus"])
+        return any(menu in quiet for menu in state.menus)
 
     def update(self, state: OblivionState) -> list[GameEvent]:
         if not state.connected:

@@ -15,7 +15,7 @@ from familiar.interfaces import (
     load_data,
 )
 
-from .events import EventDetector, format_place_name
+from .events import EventDetector
 from .paths import find_paths
 from .telemetry import OblivionState, TelemetryReader
 
@@ -50,7 +50,6 @@ class OblivionAdapter:
         stale_after_s = float(settings.get("stale_after_s", rules["stale_after_s"]))
         self.reader = TelemetryReader(self.paths.telemetry_file, stale_after_s=stale_after_s)
         self.detector = EventDetector()
-        self._place_names = dict(rules.get("place_names") or {})
         self._skills = load_data("familiar_oblivion", "skills").value.get("skills", {})
         self._acquired_monotonic = 0.0
         self.closed = False
@@ -84,7 +83,7 @@ class OblivionAdapter:
         return self.detector.is_silent(self.reader.state)
 
     def _place(self, state: OblivionState) -> str:
-        return format_place_name(state.cell, self._place_names)
+        return self.detector.place_name(state)
 
     async def snapshot(self) -> dict:
         state = self.reader.state

@@ -198,7 +198,7 @@ bool read_game(Snapshot& snapshot)
     snapshot.fatigue = read_pool(*player, fatigue_value, player->fatigueModifier);
     snapshot.level = static_cast<unsigned>(std::max<std::int16_t>(0, player->GetLevel()));
     snapshot.gold = gold_of(*player);
-    snapshot.in_combat = player->numberActorsInCombat > 0;
+    snapshot.in_combat = player->IsInCombat(false);
     // NEEDS LIVE VERIFICATION: assumes secondSneaking is non-zero only while sneaking.
     snapshot.sneaking = player->secondSneaking > 0.0f;
     snapshot.interior = (player->parentCell->cellFlags & interior_cell_flag) != 0;

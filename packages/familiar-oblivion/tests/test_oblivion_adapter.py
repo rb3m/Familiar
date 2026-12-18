@@ -13,7 +13,7 @@ FORMAT|1
 SESSION|abc123
 STATE|connected
 PLAYER|80|100|20|40|50|100|12|500|1|0|0|14.5|3|2|75|1|0|0|0|0
-MENUS|1|
+MENUS|0|
 CELL|LOC_FN_ImperialDungeon01
 WORLD|Tamriel
 REGION|Heartlands
@@ -75,10 +75,22 @@ def test_snapshot_whereabouts_and_describe(adapter):
 
 
 def test_paused_when_menu_mode_is_not_gameplay(adapter):
+    adapter.reader.state.menu_mode = 1
+    snap_inv = asyncio.run(adapter.snapshot())
+    assert not snap_inv["paused"] and snap_inv["driving"]
+
     adapter.reader.state.menu_mode = 2
     snap = asyncio.run(adapter.snapshot())
     assert snap["paused"] and not snap["driving"]
     assert adapter.watch_sample().valid is False
+
+
+def test_whereabouts_falls_back_to_region_in_wilderness(adapter):
+    adapter.reader.state.cell = ""
+    where = adapter.whereabouts()
+    assert where is not None
+    assert where["place"] == "Heartlands"
+    assert where["region"] == "Heartlands"
 
 
 def test_watch_sample(adapter):
