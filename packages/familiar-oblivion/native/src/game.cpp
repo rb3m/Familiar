@@ -19,6 +19,7 @@ constexpr std::int32_t first_attribute = 0;  // Strength; Luck is first_attribut
 constexpr std::int32_t health_value = 8;
 constexpr std::int32_t magicka_value = 9;
 constexpr std::int32_t fatigue_value = 10;
+constexpr std::int32_t first_skill = 12;  // Armorer; Speechcraft is first_skill + 20
 
 constexpr RE::TESFormID gold_form_id = 0x0000000F;  // Oblivion.esm Gold001
 
@@ -49,9 +50,19 @@ std::string name_of(const RE::BSString& name)
     return name.empty() ? std::string{} : std::string(name.c_str());
 }
 
-std::string cell_name(const RE::TESObjectCELL* cell)
+std::string form_full_name(RE::TESForm* form, const RE::BSString& fallback)
 {
-    return cell ? name_of(cell->fullName) : std::string{};
+    if (form) {
+        if (const char* resolved = RE::TESFullName::GetFullName(form); resolved && *resolved) {
+            return std::string(resolved);
+        }
+    }
+    return name_of(fallback);
+}
+
+std::string cell_name(RE::TESObjectCELL* cell)
+{
+    return cell ? form_full_name(cell, cell->fullName) : std::string{};
 }
 
 std::string world_name(RE::PlayerCharacter& player)
@@ -59,8 +70,8 @@ std::string world_name(RE::PlayerCharacter& player)
     if (!player.parentCell) {
         return {};
     }
-    const auto* world = player.GetWorldSpace();
-    return world ? name_of(world->fullName) : std::string{};
+    auto* world = player.GetWorldSpace();
+    return world ? form_full_name(world, world->fullName) : std::string{};
 }
 
 // TESRegion has no full name in CommonLibOB64, so the editor ID is reported.
@@ -76,7 +87,60 @@ std::int64_t gold_of(RE::PlayerCharacter& player)
     return gold ? player.GetItemCountInContainer(gold) : 0;
 }
 
-// Only the top menu is exposed by the engine's interface manager.
+std::string_view menu_class_name(RE::MENU_CLASS menu_class)
+{
+    switch (menu_class) {
+        case RE::MENU_CLASS::kConsoleMenu: return "ConsoleMenu";
+        case RE::MENU_CLASS::kMessageMenu: return "MessageMenu";
+        case RE::MENU_CLASS::kInventoryMenu: return "InventoryMenu";
+        case RE::MENU_CLASS::kStatsMenu: return "StatsMenu";
+        case RE::MENU_CLASS::kHUDMainMenu: return "HUDMainMenu";
+        case RE::MENU_CLASS::kLoadingMenu: return "LoadingMenu";
+        case RE::MENU_CLASS::kContainerMenu: return "ContainerMenu";
+        case RE::MENU_CLASS::kDialogMenu: return "DialogMenu";
+        case RE::MENU_CLASS::kGenericMenu: return "GenericMenu";
+        case RE::MENU_CLASS::kSleepWaitMenu: return "SleepWaitMenu";
+        case RE::MENU_CLASS::kPauseMenu: return "PauseMenu";
+        case RE::MENU_CLASS::kLockPickMenu: return "LockPickMenu";
+        case RE::MENU_CLASS::kOptionsMenu: return "OptionsMenu";
+        case RE::MENU_CLASS::kQuantityMenu: return "QuantityMenu";
+        case RE::MENU_CLASS::kMagicMenu: return "MagicMenu";
+        case RE::MENU_CLASS::kMapMenu: return "MapMenu";
+        case RE::MENU_CLASS::kNegotiateMenu: return "NegotiateMenu";
+        case RE::MENU_CLASS::kBookMenu: return "BookMenu";
+        case RE::MENU_CLASS::kLevelUpMenu: return "LevelUpMenu";
+        case RE::MENU_CLASS::kTrainingMenu: return "TrainingMenu";
+        case RE::MENU_CLASS::kBirthSignMenu: return "BirthSignMenu";
+        case RE::MENU_CLASS::kClassMenu: return "ClassMenu";
+        case RE::MENU_CLASS::kSkillsMenu: return "SkillsMenu";
+        case RE::MENU_CLASS::kPersuasionMenu: return "PersuasionMenu";
+        case RE::MENU_CLASS::kRepairMenu: return "RepairMenu";
+        case RE::MENU_CLASS::kRaceSexMenu: return "RaceSexMenu";
+        case RE::MENU_CLASS::kSpellPurchaseMenu: return "SpellPurchaseMenu";
+        case RE::MENU_CLASS::kLoadMenu: return "LoadMenu";
+        case RE::MENU_CLASS::kSaveMenu: return "SaveMenu";
+        case RE::MENU_CLASS::kAlchemyMenu: return "AlchemyMenu";
+        case RE::MENU_CLASS::kSpellMakingMenu: return "SpellMakingMenu";
+        case RE::MENU_CLASS::kEnchantmentMenu: return "EnchantmentMenu";
+        case RE::MENU_CLASS::kMainMenu: return "MainMenu";
+        case RE::MENU_CLASS::kCreditsMenu: return "CreditsMenu";
+        case RE::MENU_CLASS::kSigilStoneMenu: return "SigilStoneMenu";
+        case RE::MENU_CLASS::kRechargeMenu: return "RechargeMenu";
+        case RE::MENU_CLASS::kTextEditMenu: return "TextEditMenu";
+        default: return {};
+    }
+}
+
+void push_unique_menu(Snapshot& snapshot, std::string_view name)
+{
+    if (name.empty()) {
+        return;
+    }
+    if (std::ranges::find(snapshot.menus, name) == snapshot.menus.end()) {
+        snapshot.menus.emplace_back(name);
+    }
+}
+
 void read_menus(Snapshot& snapshot)
 {
     const auto* interface_manager = RE::InterfaceManager::GetInstance(false, false);
@@ -84,9 +148,17 @@ void read_menus(Snapshot& snapshot)
         return;
     }
     snapshot.menu_mode = interface_manager->menuMode;
-    const auto* top = interface_manager->topMenu;
-    if (top && top->tileMenu) {
-        snapshot.menus.push_back(name_of(top->tileMenu->name));
+    if (const auto* top = interface_manager->topMenu) {
+        push_unique_menu(snapshot, menu_class_name(top->menuClass.get()));
+        if (top->tileMenu) {
+            push_unique_menu(snapshot, name_of(top->tileMenu->name));
+        }
+    }
+    for (std::int32_t raw_id : interface_manager->enterStack) {
+        if (raw_id == 0) {
+            continue;
+        }
+        push_unique_menu(snapshot, menu_class_name(static_cast<RE::MENU_CLASS>(raw_id)));
     }
 }
 
@@ -95,9 +167,8 @@ void read_attributes(RE::PlayerCharacter& player, Snapshot& snapshot)
     for (std::size_t i = 0; i < snapshot.attributes.size(); ++i) {
         snapshot.attributes[i] = player.GetActorValue(actor_value(first_attribute + static_cast<std::int32_t>(i)));
     }
-    // skillLevels is in the same order as the Armorer..Speechcraft actor values.
     for (std::size_t i = 0; i < snapshot.skills.size(); ++i) {
-        snapshot.skills[i] = static_cast<float>(player.skillLevels[i]);
+        snapshot.skills[i] = player.GetActorFloatValue(actor_value(first_skill + static_cast<std::int32_t>(i)));
     }
 }
 
