@@ -9,6 +9,9 @@ dependencies = ["familiar>=0.1.0,<1.0.0", "pyyaml>=6.0.2"]
 [tool.uv.sources]
 familiar = { workspace = true }
 
+[project.entry-points."familiar.games"]
+oblivion = "familiar_oblivion.adapter:OblivionAdapter"
+
 [project.entry-points."familiar.commands"]
 oblivion-install = "familiar_oblivion.commands:OblivionInstall"
 oblivion-probe = "familiar_oblivion.commands:OblivionProbe"

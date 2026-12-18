@@ -46,3 +46,42 @@ quiet_menus:
   - ContainerMenu
   - SleepWaitMenu
   - MainMenu
+
+poll_interval_s: 0.5
+stale_after_s: 12.0
+
+# InterfaceManager::menuMode: 1 during active gameplay, 2 when paused (live-probed).
+# Anything else counts as a quiet moment, as does any menu in quiet_menus.
+gameplay_menu_modes:
+  - 1
+
+# Optional raw CELL key -> display name overrides (checked before auto-humanizing
+# UE5 localization keys such as LOC_FN_ImperialDungeon01).
+place_names: {}
+
+player_low_hp_pct: 30
+player_recover_hp_pct: 55
+
+hard_battle_min_hp_loss_pct: 30
+hard_battle_low_hp_pct: 40
+hard_battle_min_duration_s: 20.0
+
+skill_milestone_step: 25
+skill_milestone_ranks:
+  25: Apprentice
+  50: Journeyman
+  75: Expert
+  100: Master
+
+bounty_min_gain: 40
+
+arrival_repeat_s: 600.0
+arrival_settle_s: 2.0
+
+big_gold_min: 500
+big_gold_cooldown_s: 30.0
+
+# Rare DJ daydream about an oldies radio station (routed to the DJ role).
+radio_daydream_min_uptime_s: 900.0
+radio_daydream_cooldown_s: 2700.0
+radio_daydream_chance: 0.25
