@@ -1,0 +1,11 @@
+# commonlibob64 must be cloned with submodules: lib/commonlib-shared is required.
+[commonlibob64]
+url = "https://github.com/libxse/commonlibob64"
+ref = "main"
+commit = "3e5ee4fcf96593125339d0035e92be9280eb3acd"
+submodules = true
+
+[spdlog]
+url = "https://github.com/gabime/spdlog"
+ref = "v1.16.0"
+commit = "486b55554f11c9cccc913e11a87085b2a91f706f"
