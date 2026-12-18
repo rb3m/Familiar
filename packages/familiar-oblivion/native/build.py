@@ -31,7 +31,8 @@ def fetch_dependencies() -> None:
             subprocess.run(["git", "-C", source, "checkout", "--detach", pin["commit"]], check=True)
             if pin.get("submodules"):
                 subprocess.run(
-                    ["git", "-C", source, "submodule", "update", "--init", "--recursive"], check=True
+                    ["git", "-C", source, "submodule", "update", "--init", "--recursive"],
+                    check=True,
                 )
             verify_commit(source, pin["commit"])
             source.rename(checkout)

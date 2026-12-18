@@ -9,7 +9,7 @@ behind `typing.Protocol` interfaces, chosen in `config.toml`; personas are YAML 
 API tier) is the first backend; others plug in via entry points.
 
 ## Current step
-- Live OK: KSP, ETS2 recall/stereo, Elite + ATS/ETS2 **M5** keys, DJ blend/split + guest picks, crew callbacks, podcasts on Linux (pause/resume around speech, no banter, end-of-episode comments; ADR 0032), Mac desk, M1 voice server (ADR 0029; Mac app via SSH tunnel, ADR 0030; Linux direct, first audio 0.9 s; full session OK), Skyrim SE (`familiar-skyrim`: SKSE plugin, events, dialogue quiet, book comments; ADR 0036), Subnautica probe (`familiar-subnautica` M1 live OK; M2 adapter/events/watchables built, awaiting live voice session; ADR 0037). Awaiting live: Fallout: New Vegas (`familiar-fnv`, ADR 0034), scene topics (ADR 0026), research, topics, system health, desk weather, desk-feed remarks, Elite hand-off.
+- Live OK: KSP, ETS2 recall/stereo, Elite + ATS/ETS2 **M5** keys, DJ blend/split + guest picks, crew callbacks, podcasts on Linux (pause/resume around speech, no banter, end-of-episode comments; ADR 0032), Mac desk, M1 voice server (ADR 0029; Mac app via SSH tunnel, ADR 0030; Linux direct, first audio 0.9 s; full session OK), Skyrim SE (`familiar-skyrim`: SKSE plugin, events, dialogue quiet, book comments; ADR 0036), Subnautica probe (`familiar-subnautica` M1 live OK; M2 adapter/events/watchables built, awaiting live voice session; ADR 0037). Awaiting live: Oblivion Remastered M1 probe (`familiar-oblivion`, ADR 0038), Fallout: New Vegas (`familiar-fnv`, ADR 0034), scene topics (ADR 0026), research, topics, system health, desk weather, desk-feed remarks, Elite hand-off.
 - Next: live checks above; tune `JAM_*` (`familiar_scs/events.py`), `SOLAR_NOON_HOUR` (`geo.py`), recall gate (`memory/keeper.py`); Touch Portal, KWin focus; M7 Vic2 adapter.
 - Known: 429s park a model 15 min, then `fallback_api_key_env`. GUI needs non-terminal PTT; several `[[ptt.bindings]]` OR together, evdev waits for re-plug (ADR 0031). Key presses go to the focused window (guard: fresh, unpaused telemetry).
 
@@ -41,6 +41,7 @@ API tier) is the first backend; others plug in via entry points.
 - `packages/familiar-fnv/`: Fallout: New Vegas JIP LN NVSE telemetry bridge (`fnv-install`, `fnv-probe`), events, commentary (ADR 0034).
 - `packages/familiar-skyrim/`: Skyrim SE 1.7.104 SKSE telemetry plugin (`native/`, built with clang-cl + xwin via `native/build.py`), reader, `skyrim-install`, `skyrim-probe`, adapter and events (ADR 0036).
 - `packages/familiar-subnautica/`: Subnautica 1 BepInEx 5 telemetry plugin (`native/`, built with `dotnet` via `native/build.py`), reader, `subnautica-install`, `subnautica-probe`, adapter, events and watchables (ADR 0037).
+- `packages/familiar-oblivion/`: Oblivion Remastered OBSE64 telemetry plugin (`native/`, CommonLibOB64 + `clang-cl`/`xwin` via `native/build.py`), reader, `oblivion-install`, `oblivion-probe` (ADR 0038).
 - `packages/familiar-desk/`: `desk-feed` helper, source and weather-provider plugins, `desk` service.
 - `packages/familiar-research/`: `research` service (agy lookups), `research check`.
 - `packages/familiar-system/`: `system` service (health lookups, alerts), `system sensors`.
