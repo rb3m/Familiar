@@ -1,0 +1,13 @@
+# Steam/Proton discovery defaults for Oblivion Remastered.
+# Override in ~/.config/familiar/data/familiar_oblivion/paths.yaml.
+steam_roots:
+  - ~/.local/share/Steam
+  - ~/.steam/steam
+  - ~/.var/app/com.valvesoftware.Steam/.local/share/Steam
+game_dir_suffix: steamapps/common/Oblivion Remastered
+game_exe: OblivionRemastered/Binaries/Win64/OblivionRemastered-Win64-Shipping.exe
+obse_loader: OblivionRemastered/Binaries/Win64/obse64_loader.exe
+plugin_dir: OblivionRemastered/Binaries/Win64/OBSE/Plugins
+plugin_dll: FamiliarTelemetry.dll
+telemetry_rel_path: OblivionRemastered/Binaries/Win64/OBSE/Plugins/Familiar/telemetry.txt
+stale_after_s: 12

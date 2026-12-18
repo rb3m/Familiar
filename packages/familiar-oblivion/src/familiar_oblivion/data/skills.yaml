@@ -1,0 +1,24 @@
+# Oblivion skill labels, governing attributes, and class specializations.
+# Override in ~/.config/familiar/data/familiar_oblivion/skills.yaml.
+skills:
+  armorer: {label: Armorer, attribute: Endurance, specialization: Combat}
+  athletics: {label: Athletics, attribute: Speed, specialization: Combat}
+  blade: {label: Blade, attribute: Strength, specialization: Combat}
+  block: {label: Block, attribute: Endurance, specialization: Combat}
+  blunt: {label: Blunt, attribute: Strength, specialization: Combat}
+  hand_to_hand: {label: Hand to Hand, attribute: Strength, specialization: Combat}
+  heavy_armor: {label: Heavy Armor, attribute: Endurance, specialization: Combat}
+  alchemy: {label: Alchemy, attribute: Intelligence, specialization: Magic}
+  alteration: {label: Alteration, attribute: Willpower, specialization: Magic}
+  conjuration: {label: Conjuration, attribute: Intelligence, specialization: Magic}
+  destruction: {label: Destruction, attribute: Willpower, specialization: Magic}
+  illusion: {label: Illusion, attribute: Personality, specialization: Magic}
+  mysticism: {label: Mysticism, attribute: Intelligence, specialization: Magic}
+  restoration: {label: Restoration, attribute: Willpower, specialization: Magic}
+  acrobatics: {label: Acrobatics, attribute: Speed, specialization: Stealth}
+  light_armor: {label: Light Armor, attribute: Speed, specialization: Stealth}
+  marksman: {label: Marksman, attribute: Agility, specialization: Stealth}
+  mercantile: {label: Mercantile, attribute: Personality, specialization: Stealth}
+  security: {label: Security, attribute: Agility, specialization: Stealth}
+  sneak: {label: Sneak, attribute: Agility, specialization: Stealth}
+  speechcraft: {label: Speechcraft, attribute: Personality, specialization: Stealth}

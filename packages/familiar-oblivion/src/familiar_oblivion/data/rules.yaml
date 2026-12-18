@@ -1,0 +1,48 @@
+# Snapshot interpretation rules for Oblivion Remastered.
+# Override in ~/.config/familiar/data/familiar_oblivion/rules.yaml.
+
+# Keys in the fixed FORMAT|1 record order.
+attribute_keys:
+  - strength
+  - intelligence
+  - willpower
+  - agility
+  - speed
+  - endurance
+  - personality
+  - luck
+
+skill_keys:
+  - armorer
+  - athletics
+  - blade
+  - block
+  - blunt
+  - hand_to_hand
+  - heavy_armor
+  - alchemy
+  - alteration
+  - conjuration
+  - destruction
+  - illusion
+  - mysticism
+  - restoration
+  - acrobatics
+  - light_armor
+  - marksman
+  - mercantile
+  - security
+  - sneak
+  - speechcraft
+
+# Initial defaults pending verification against live menu names.
+quiet_menus:
+  - DialogueMenu
+  - InventoryMenu
+  - MapMenu
+  - StatsMenu
+  - LoadingMenu
+  - LockPickMenu
+  - ContainerMenu
+  - SleepWaitMenu
+  - MainMenu
