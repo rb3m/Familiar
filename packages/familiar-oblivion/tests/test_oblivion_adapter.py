@@ -6,7 +6,7 @@ import time
 import pytest
 from familiar.interfaces import ConfigError
 from familiar_oblivion.adapter import OblivionAdapter
-from familiar_oblivion.telemetry import parse_snapshot
+from familiar_oblivion.telemetry import Book, parse_snapshot
 
 SNAPSHOT = """\
 FORMAT|1
@@ -71,6 +71,7 @@ def test_snapshot_whereabouts_and_describe(adapter):
     text = adapter.describe()
     assert "Imperial Dungeon 01" in text and "Level 12" in text
     assert "Ready to level up" in text and "Bounty of 75" in text
+    assert "Gold 500" in text
     assert adapter.scene_context().frame == text
 
 
@@ -83,6 +84,19 @@ def test_paused_when_menu_mode_is_not_gameplay(adapter):
     snap = asyncio.run(adapter.snapshot())
     assert snap["paused"] and not snap["driving"]
     assert adapter.watch_sample().valid is False
+
+
+def test_book_menu_allows_speech_and_describes_book(adapter):
+    state = adapter.reader.state
+    state.menu_mode = 2
+    state.menus = ("BookMenu",)
+    state.book = Book("123", "LOC_FN_AlembicManual", "skill:alchemy", True, "")
+
+    assert not asyncio.run(adapter.snapshot())["paused"]
+    assert "Reading: 'Alembic Manual'." in adapter.scene_context().frame
+
+    state.menus = ("BookMenu", "PauseMenu")
+    assert asyncio.run(adapter.snapshot())["paused"]
 
 
 def test_whereabouts_falls_back_to_region_in_wilderness(adapter):
@@ -107,6 +121,7 @@ def test_character_build(adapter):
     assert result["skills"]["Blade"] == 3
     assert result["skill_details"]["Blade"] == {"attribute": "Strength", "specialization": "Combat"}
     assert result["attributes"]["luck"] == 38
+    assert result["gold"] == 500
     assert (result["fame"], result["infamy"], result["bounty"]) == (3, 2, 75)
     assert result["ready_to_level"] is True
     assert asyncio.run(adapter.perform("nope", {}))["status"] == "unknown"

@@ -2,13 +2,39 @@
 
 import math
 import os
+import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from familiar.interfaces import load_data
 
 SNAPSHOT_FORMAT_VERSION = 1
+_BOOK_TAG_RE = re.compile(r"<[^>]*>")
+
+
+@dataclass(frozen=True)
+class Book:
+    form_id: str
+    title: str
+    teaches: str
+    from_world: bool
+    text: str
+
+
+def clean_book_text(text: str) -> str:
+    """Strip book markup and collapse whitespace."""
+    text = _BOOK_TAG_RE.sub(" ", text)
+    return " ".join(text.replace("[pagebreak]", " ").split())
+
+
+@dataclass(frozen=True)
+class PersuasionEvent:
+    seq: int
+    npc: str
+    delta: float
+    disposition: int
+    in_persuasion: bool
 
 
 @dataclass
@@ -49,6 +75,8 @@ class OblivionState:
     quests_completed: int = 0
     murders: int = 0
     mtime: float = 0.0
+    book: Book | None = None
+    persuasion: PersuasionEvent | None = None
 
     @property
     def hp_pct(self) -> float:
@@ -170,6 +198,14 @@ def _apply_record(state: OblivionState, tag: str, values: list[str], rules: dict
         case "STATS", [days, gates, quests, murders]:
             state.days_passed, state.oblivion_gates_shut, state.quests_completed, state.murders = (
                 map(int, (days, gates, quests, murders))
+            )
+        case "BOOK", [form_id, title, teaches, from_world]:
+            state.book = Book(form_id, title, teaches, _flag(from_world), "")
+        case "BOOKTEXT", [*parts] if parts and state.book is not None:
+            state.book = replace(state.book, text=clean_book_text("|".join(parts)))
+        case "PERSUASION", [seq, npc, delta, disposition, in_persuasion]:
+            state.persuasion = PersuasionEvent(
+                int(seq), npc, _finite(delta), int(disposition), _flag(in_persuasion)
             )
         case _:
             return False

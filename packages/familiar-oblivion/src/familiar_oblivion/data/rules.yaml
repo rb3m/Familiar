@@ -37,6 +37,8 @@ skill_keys:
 
 # Initial defaults pending verification against live menu names.
 quiet_menus:
+  - PauseMenu
+  - DialogMenu
   - DialogueMenu
   - InventoryMenu
   - MapMenu
@@ -84,6 +86,13 @@ arrival_settle_s: 2.0
 
 big_gold_min: 500
 big_gold_cooldown_s: 30.0
+
+book_excerpt_chars: 800
+book_repeat_s: 3600.0
+book_skip_titles: []
+
+persuasion_min_delta: 8.0
+persuasion_cooldown_s: 30.0
 
 # Rare DJ daydream about an oldies radio station (routed to the DJ role).
 radio_daydream_min_uptime_s: 900.0

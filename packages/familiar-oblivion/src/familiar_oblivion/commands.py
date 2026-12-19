@@ -45,6 +45,15 @@ def _print_state(state: OblivionState) -> None:
     print(" | ".join(f"{label}: {'yes' if value else 'no'}" for label, value in flags.items()))
     print(f"Game hour: {state.game_hour:.2f} | Menu mode: {state.menu_mode}")
     print(f"Open menus: {', '.join(state.menus) or '(none)'}")
+    if state.book is not None:
+        book = state.book
+        print(f"Book: {book.title} ({book.form_id})")
+    if state.persuasion is not None:
+        persuasion = state.persuasion
+        print(
+            f"Persuasion: {persuasion.npc} ({persuasion.delta:+g} disposition, "
+            f"now {persuasion.disposition})"
+        )
     print(
         f"Cell: {state.cell or '(unnamed)'} | Worldspace: {state.worldspace or '(none)'} "
         f"| Region: {state.region or '(none)'}"

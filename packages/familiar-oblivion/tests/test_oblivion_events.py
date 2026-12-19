@@ -4,7 +4,7 @@ import random
 
 import pytest
 from familiar_oblivion.events import EventDetector, format_place_name
-from familiar_oblivion.telemetry import OblivionState, parse_snapshot
+from familiar_oblivion.telemetry import Book, OblivionState, PersuasionEvent, parse_snapshot
 
 SNAPSHOT = """\
 FORMAT|1
@@ -193,6 +193,100 @@ def test_menus_defer_then_flush():
     assert detector.update(_state(level=11, menu_mode=2)) == []
     flushed = detector.update(_state(level=11, gold=2000))
     assert _kinds(flushed) == ["level_up", "big_gold"]
+
+
+@pytest.mark.parametrize("menu", ["PauseMenu", "DialogMenu", "DialogueMenu"])
+def test_other_quiet_menus_take_precedence_over_book_menu(menu):
+    detector, _ = _seeded()
+    state = _state(menu_mode=2, menus=("BookMenu", menu))
+    assert detector.is_quiet(state)
+    assert detector.is_silent(state)
+
+
+def test_book_opened_can_be_announced_while_reading():
+    detector, clock = _seeded()
+    detector._rules["book_excerpt_chars"] = 12
+    book = Book("123", "LOC_FN_AlembicManual", "skill:alchemy", True, "Opening words of the book")
+    state = _state(menu_mode=2, menus=("BookMenu",), book=book)
+    assert not detector.is_quiet(state)
+    assert not detector.is_silent(state)
+
+    (event,) = detector.update(state)
+    assert (event.kind, event.priority) == ("book_opened", "ambient")
+    assert event.data["title"] == "Alembic Manual"
+    assert event.data["teaches"] == "the Alchemy skill"
+    assert event.data["excerpt"] == "Opening"
+    assert event.data["from_world"] is True
+    assert (
+        event.data["summary"]
+        == "The Hero is reading 'Alembic Manual', which teaches the Alchemy skill."
+    )
+    assert "Opening text of the book: Opening" in event.data["facts"]
+    assert detector.update(state) == []
+
+    detector.update(_state())
+    clock.now = 10
+    assert detector.update(state) == []
+    detector.update(_state())
+    clock.now += 3600
+    assert _kinds(detector.update(state)) == ["book_opened"]
+
+    detector._rules["book_skip_titles"] = ["Private Note"]
+    skipped = Book("456", "LOC_FN_PrivateNote", "", False, "")
+    assert detector.update(_state(book=skipped)) == []
+
+
+@pytest.mark.parametrize(
+    ("adjustment", "net", "disposition", "summary"),
+    [
+        (6, 18, 74, "The Hero won over Nils the Mumbler (+18 disposition, now 74)."),
+        (-24, -12, 38, "Persuasion backfired on Nils the Mumbler (-12 disposition, now 38)."),
+    ],
+)
+def test_persuasion_reports_final_net_change_after_dialogue(adjustment, net, disposition, summary):
+    npc_key = "LOC_FN_Nils_the_Mumbler"
+    stale = PersuasionEvent(10, npc_key, 30, 62, False)
+    detector, _ = _seeded(persuasion=stale)
+    assert detector.update(_state(persuasion=stale)) == []
+
+    first = _state(menu_mode=2, persuasion=PersuasionEvent(11, npc_key, 12, 68, True))
+    assert detector.update(first) == []
+    assert detector.update(first) == []
+    assert (
+        detector.update(
+            _state(
+                menu_mode=2, persuasion=PersuasionEvent(12, npc_key, adjustment, disposition, False)
+            )
+        )
+        == []
+    )
+
+    (event,) = detector.update(_state())
+    assert (event.kind, event.priority) == ("persuasion_result", "ambient")
+    assert event.data == {
+        "npc": "Nils the Mumbler",
+        "delta": net,
+        "disposition": disposition,
+        "improved": net > 0,
+        "summary": summary,
+    }
+    assert detector.update(_state()) == []
+
+
+def test_persuasion_cooldown_and_npc_switch():
+    detector, clock = _seeded()
+    assert detector.update(_state(persuasion=PersuasionEvent(1, "Agnete", 7, 60, False))) == []
+    assert detector.update(_state(persuasion=PersuasionEvent(2, "Elinn", 7, 60, False))) == []
+    events = detector.update(_state(persuasion=PersuasionEvent(3, "Elinn", 1, 61, False)))
+    assert _kinds(events) == ["persuasion_result"]
+    assert events[0].data["delta"] == 8
+
+    clock.now = 29
+    assert detector.update(_state(persuasion=PersuasionEvent(4, "Elinn", 9, 70, False))) == []
+    clock.now = 30
+    events = detector.update(_state(persuasion=PersuasionEvent(5, "Elinn", 1, 71, False)))
+    assert _kinds(events) == ["persuasion_result"]
+    assert events[0].data["delta"] == 10
 
 
 def _arrive(detector, clock, place: str, at: float):

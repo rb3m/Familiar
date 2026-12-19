@@ -15,7 +15,7 @@ from familiar.interfaces import (
     load_data,
 )
 
-from .events import EventDetector
+from .events import EventDetector, format_place_name
 from .paths import find_paths
 from .telemetry import OblivionState, TelemetryReader
 
@@ -156,6 +156,8 @@ class OblivionAdapter:
             (state.bounty > 0, f"Status: Bounty of {state.bounty} gold."),
         ]
         lines.extend(text for active, text in statuses if active)
+        if state.book is not None:
+            lines.append(f"Reading: '{format_place_name(state.book.title)}'.")
         return "\n".join(lines)
 
     def scene_context(self) -> SceneContext:
@@ -219,6 +221,7 @@ class OblivionAdapter:
             "status": "done",
             "detail": f"Level {state.level} build retrieved.",
             "level": state.level,
+            "gold": state.gold,
             "attributes": dict(state.attributes),
             "skills": skills_out,
             "skill_details": details,

@@ -1,6 +1,6 @@
 import pytest
 from familiar.interfaces import load_data
-from familiar_oblivion.telemetry import TelemetryReader, parse_snapshot
+from familiar_oblivion.telemetry import Book, PersuasionEvent, TelemetryReader, parse_snapshot
 
 SNAPSHOT = """\
 FORMAT|1
@@ -115,6 +115,36 @@ def test_ignores_future_tags_and_parses_empty_menus():
     assert state is not None and state.connected
     assert state.menu_mode == 0
     assert state.menus == ()
+    assert state.book is None
+    assert state.persuasion is None
+
+
+def test_book_and_text_records():
+    text = SNAPSHOT.replace(
+        "END",
+        "BOOK|000123AB|A Dance in Fire|skill:mercantile|1\n"
+        "BOOKTEXT|<font face='1'>Opening</font>  [pagebreak]  Words | more\nEND",
+    )
+    state = parse_snapshot(text)
+    assert state is not None
+    assert state.book == Book(
+        "000123AB", "A Dance in Fire", "skill:mercantile", True, "Opening Words | more"
+    )
+
+
+def test_booktext_before_book_is_ignored():
+    text = SNAPSHOT.replace("END", "BOOKTEXT|Stray text\nBOOK|123|A Note||0\nEND")
+    state = parse_snapshot(text)
+    assert state is not None
+    assert state.book == Book("123", "A Note", "", False, "")
+
+
+@pytest.mark.parametrize(("delta", "active"), [(8.5, True), (-12.0, False)])
+def test_persuasion_record(delta, active):
+    text = SNAPSHOT.replace("END", f"PERSUASION|7|Agnete|{delta}|74|{int(active)}\nEND")
+    state = parse_snapshot(text)
+    assert state is not None
+    assert state.persuasion == PersuasionEvent(7, "Agnete", delta, 74, active)
 
 
 def test_reader_preserves_valid_state_through_partial_write(tmp_path):

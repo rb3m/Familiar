@@ -58,6 +58,12 @@ class EventDetector:
         self._candidate_place = ""
         self._candidate_since = 0.0
         self._last_big_gold_at = -math.inf
+        self._seen_books: dict[str, float] = {}
+        self._last_persuasion_seq = -1
+        self._persuasion_npc = ""
+        self._persuasion_delta = 0.0
+        self._pending_disposition: int | None = None
+        self._last_persuasion_at = -math.inf
         self._last_daydream_at = -math.inf
         self._next_calm_roll_at = 0.0
         self._deferred: list[GameEvent] = []
@@ -73,19 +79,19 @@ class EventDetector:
         return ""
 
     def is_quiet(self, state: OblivionState) -> bool:
-        if state.menu_mode not in self._rules["gameplay_menu_modes"]:
-            return True
-        quiet = set(self._rules["quiet_menus"])
-        return any(menu in quiet for menu in state.menus)
+        return self._menu_is_quiet(state, set(self._rules["gameplay_menu_modes"]))
 
     def is_silent(self, state: OblivionState) -> bool:
         """True when banter should stay silent (pause/dialogue menus, not inventory/map)."""
         allowed = set(self._rules["gameplay_menu_modes"]) | set(
             self._rules.get("banter_menu_modes", [])
         )
-        if state.menu_mode not in allowed:
+        return self._menu_is_quiet(state, allowed)
+
+    def _menu_is_quiet(self, state: OblivionState, allowed: set[int]) -> bool:
+        if "BookMenu" not in state.menus and state.menu_mode not in allowed:
             return True
-        quiet = set(self._rules["quiet_menus"])
+        quiet = set(self._rules["quiet_menus"]) - {"BookMenu"}
         return any(menu in quiet for menu in state.menus)
 
     def update(self, state: OblivionState) -> list[GameEvent]:
@@ -111,6 +117,8 @@ class EventDetector:
         self._check_bounty(state, now_dt, events)
         arrived = self._check_location(state, now_mono, now_dt, events)
         self._check_gold(state, now_mono, now_dt, events)
+        self._check_book(state, now_mono, now_dt, events)
+        self._check_persuasion(state, now_mono, now_dt, events)
         self._check_radio_daydream(state, now_mono, now_dt, arrived, events)
         self._prev = state
 
@@ -130,6 +138,8 @@ class EventDetector:
         self._next_calm_roll_at = now_mono + float(self._rules["radio_daydream_min_uptime_s"])
         self._prev = state
         self._player_low = state.hp_pct <= self._rules["player_low_hp_pct"]
+        if state.persuasion is not None:
+            self._last_persuasion_seq = state.persuasion.seq
         self._current_place = self.place_name(state)
         if self._current_place:
             self._seen_places[self._current_place] = now_mono
@@ -417,6 +427,112 @@ class EventDetector:
                 gained=gained,
                 gold=state.gold,
                 ttl_s=45,
+            )
+        )
+
+    def _book_teaches(self, teaches: str) -> str:
+        if teaches.startswith("skill:"):
+            return f"the {self._skill_label(teaches.removeprefix('skill:'))} skill"
+        if teaches.startswith("spell:"):
+            return f"the spell {teaches.removeprefix('spell:')}"
+        if teaches in self._skills:
+            return f"the {self._skill_label(teaches)} skill"
+        return ""
+
+    def _book_excerpt(self, text: str) -> str:
+        limit = int(self._rules["book_excerpt_chars"])
+        if limit <= 0 or len(text) <= limit:
+            return text
+        trimmed = text[:limit]
+        cut = trimmed.rfind(" ")
+        if cut > 0:
+            trimmed = trimmed[:cut]
+        return trimmed.rstrip()
+
+    def _check_book(
+        self, state: OblivionState, now_mono: float, now_dt: datetime, events: list[GameEvent]
+    ) -> None:
+        assert self._prev is not None
+        book = state.book
+        if book is None:
+            return
+        prev_book = self._prev.book
+        if prev_book is not None and prev_book.form_id == book.form_id:
+            return
+        title = format_place_name(book.title)
+        if title in self._rules["book_skip_titles"]:
+            return
+        last_seen = self._seen_books.get(book.form_id, -math.inf)
+        self._seen_books[book.form_id] = now_mono
+        if now_mono - last_seen < float(self._rules["book_repeat_s"]):
+            return
+
+        teaches = self._book_teaches(book.teaches)
+        excerpt = self._book_excerpt(book.text)
+        summary = f"The Hero is reading '{title}'"
+        if teaches:
+            summary += f", which teaches {teaches}"
+        facts = [
+            "Remark briefly on the book's content, its reputation in Cyrodiil, "
+            "or what it teaches. Do not read it aloud."
+        ]
+        if excerpt:
+            facts.append(f"Opening text of the book: {excerpt}")
+        events.append(
+            self._event(
+                "book_opened",
+                "ambient",
+                now_dt,
+                title=title,
+                teaches=teaches,
+                from_world=book.from_world,
+                excerpt=excerpt,
+                summary=f"{summary}.",
+                facts=facts,
+                ttl_s=60,
+            )
+        )
+
+    def _check_persuasion(
+        self, state: OblivionState, now_mono: float, now_dt: datetime, events: list[GameEvent]
+    ) -> None:
+        persuasion = state.persuasion
+        if persuasion is not None and persuasion.seq > self._last_persuasion_seq:
+            self._last_persuasion_seq = persuasion.seq
+            npc = format_place_name(persuasion.npc)
+            if npc != self._persuasion_npc:
+                self._persuasion_npc = npc
+                self._persuasion_delta = 0.0
+            self._persuasion_delta += persuasion.delta
+            self._pending_disposition = persuasion.disposition
+
+        # Score the whole conversation once dialogue closes, even if the record disappears.
+        disposition = self._pending_disposition
+        if disposition is None or state.menu_mode != 0 or self.is_quiet(state):
+            return
+        self._pending_disposition = None
+        net_delta = self._persuasion_delta
+        if abs(net_delta) < float(self._rules["persuasion_min_delta"]):
+            return
+        if now_mono - self._last_persuasion_at < float(self._rules["persuasion_cooldown_s"]):
+            return
+        self._persuasion_delta = 0.0
+        self._last_persuasion_at = now_mono
+
+        npc = self._persuasion_npc
+        delta = round(net_delta)
+        improved = net_delta > 0
+        summary = f"The Hero won over {npc}" if improved else f"Persuasion backfired on {npc}"
+        events.append(
+            self._event(
+                "persuasion_result",
+                "ambient",
+                now_dt,
+                npc=npc,
+                delta=delta,
+                disposition=disposition,
+                improved=improved,
+                summary=f"{summary} ({delta:+d} disposition, now {disposition}).",
             )
         )
 
