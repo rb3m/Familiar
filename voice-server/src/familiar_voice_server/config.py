@@ -35,12 +35,26 @@ class ModelConfig:
     streaming_interval_s: float = 0.32
 
 
+EQ_TYPES = ("low_shelf", "high_shelf", "gain")
+
+
+@dataclass(frozen=True)
+class EqBand:
+    """One EQ stage; the filter itself lives in eq.py, which needs numpy."""
+
+    type: str
+    gain_db: float
+    freq: float = 0.0
+    q: float = 0.707
+
+
 @dataclass(frozen=True)
 class VoiceConfig:
     mode: str
     ref_audio: Path | None = None
     ref_text: str | None = None
     description: str | None = None
+    eq: tuple[EqBand, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -92,13 +106,53 @@ def _seconds(value: Any, field: str, *, zero: bool = False) -> float:
     return float(value)
 
 
+def _number(value: Any, field: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ConfigError(f"{field} must be a finite number")
+    return float(value)
+
+
+MAX_EQ_GAIN_DB = 24.0
+NYQUIST_HZ = 12000.0  # the worker only produces 24000 Hz audio
+
+
+def _eq_band(value: Any, field: str) -> EqBand:
+    data = _mapping(value, field, {"type", "freq", "gain_db", "q"})
+    kind = data.get("type")
+    if kind not in EQ_TYPES:
+        raise ConfigError(f"{field}.type must be one of {', '.join(EQ_TYPES)}")
+    gain = _number(data.get("gain_db"), f"{field}.gain_db")
+    if abs(gain) > MAX_EQ_GAIN_DB:
+        raise ConfigError(f"{field}.gain_db must be within ±{MAX_EQ_GAIN_DB:g} dB")
+    if kind == "gain":
+        if data.keys() - {"type", "gain_db"}:
+            raise ConfigError(f"{field}: a gain band takes only type and gain_db")
+        return EqBand(kind, gain)
+    freq = _number(data.get("freq"), f"{field}.freq")
+    if not 0 < freq < NYQUIST_HZ:
+        raise ConfigError(f"{field}.freq must be between 0 and {NYQUIST_HZ:g} Hz")
+    q = _number(data.get("q", 0.707), f"{field}.q")
+    if q <= 0:
+        raise ConfigError(f"{field}.q must be positive")
+    return EqBand(kind, gain, freq, q)
+
+
+def _eq(value: Any, field: str) -> tuple[EqBand, ...]:
+    if not isinstance(value, list):
+        raise ConfigError(f"{field} must be a list of bands")
+    return tuple(_eq_band(band, f"{field}[{i}]") for i, band in enumerate(value))
+
+
 def _voice(value: Any, name: str, directory: Path) -> VoiceConfig:
     field = f"voices.{name}"
-    data = _mapping(value, field, {"mode", "ref_audio", "ref_text", "description"})
+    data = _mapping(value, field, {"mode", "ref_audio", "ref_text", "description", "eq"})
     mode = data.get("mode")
+    eq = _eq(data.get("eq", []), f"{field}.eq")
     if mode == "design":
         return VoiceConfig(
-            mode=mode, description=_string(data.get("description"), f"{field}.description")
+            mode=mode,
+            description=_string(data.get("description"), f"{field}.description"),
+            eq=eq,
         )
     if mode != "clone":
         raise ConfigError(f"{field}.mode must be clone or design")
@@ -107,6 +161,7 @@ def _voice(value: Any, name: str, directory: Path) -> VoiceConfig:
         mode=mode,
         ref_audio=(directory / audio).resolve(),
         ref_text=_string(data.get("ref_text"), f"{field}.ref_text"),
+        eq=eq,
     )
 
 

@@ -4,7 +4,7 @@ import argparse
 import asyncio
 import contextlib
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
@@ -12,6 +12,7 @@ import numpy as np
 from aiohttp import web
 
 from .config import Config, VoiceConfig, load_config
+from .eq import Equalizer
 
 LOG = logging.getLogger(__name__)
 AUDIO_TYPE = "audio/L16; rate=24000; channels=1"
@@ -91,9 +92,11 @@ def pcm16(audio: np.ndarray) -> bytes:
     return np.clip(samples * 32768.0, -32768, 32767).astype("<i2").tobytes()
 
 
-def next_chunk(iterator: Iterator[np.ndarray]) -> bytes | None:
+def next_chunk(
+    iterator: Iterator[np.ndarray], process: Callable[[np.ndarray], np.ndarray] = lambda a: a
+) -> bytes | None:
     for audio in iterator:
-        chunk = pcm16(audio)
+        chunk = pcm16(process(audio))
         if chunk:
             return chunk
     return None
@@ -137,16 +140,14 @@ class Worker:
         pending = None
         output = None
         loop = asyncio.get_running_loop()
+        voice = self.config.voices[body["voice"]]
+        equalizer = Equalizer(voice.eq, self.engine.sample_rate)
         try:
             iterator = iter(
-                self.engine.generate(
-                    body["text"],
-                    self.config.voices[body["voice"]],
-                    self.config.languages[body["language"]],
-                )
+                self.engine.generate(body["text"], voice, self.config.languages[body["language"]])
             )
             while True:
-                pending = loop.run_in_executor(self.executor, next_chunk, iterator)
+                pending = loop.run_in_executor(self.executor, next_chunk, iterator, equalizer)
                 chunk = await asyncio.shield(pending)
                 if chunk is None:
                     break

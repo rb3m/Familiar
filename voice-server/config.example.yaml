@@ -18,4 +18,7 @@ voices:
     mode: clone
     ref_audio: voices/sakuya-short.wav
     ref_text: "Where to Push Back Slightly. Don't expect a local model to nail subtle comedic timing or complex sarcasm on the first click every time."
+    # Optional per-voice EQ (docs/voice-server.md), e.g. to restore a thin clone's low end:
+    # eq:
+    #   - {type: low_shelf, freq: 180, gain_db: 4}
 languages: {en: english, es: spanish, ja: japanese}

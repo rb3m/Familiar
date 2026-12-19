@@ -35,6 +35,25 @@ languages: {en: english, es: spanish, ja: japanese}   # Familiar code -> model l
 `mode: design` (with `description`) is reserved for a VoiceDesign model on a bigger machine.
 The worker rejects a voice whose mode its model can't do.
 
+Any voice can take an optional `eq` list, applied in order to its output stream. Use it when a
+clone comes out thinner or brighter than its reference clip (the small model tends to lose chest
+resonance):
+```yaml
+  deep-voice:
+    mode: clone
+    ref_audio: voices/deep-voice.wav
+    ref_text: "..."
+    eq:
+      - {type: low_shelf, freq: 180, gain_db: 4}     # q defaults to 0.707
+      - {type: high_shelf, freq: 4000, gain_db: -3}
+      - {type: gain, gain_db: -1}                    # broadband; only if boosts clip
+```
+Shelves use the RBJ cookbook formulas, so ffmpeg's `bass=g=4:f=180:w=0.707` and
+`treble=g=-3:f=4000:w=0.707` preview a setting within about 0.5 dB. Gains are limited to ±24 dB and
+`freq` must be below 12 kHz. Each request gets a fresh filter, with state kept across chunks; output
+past full scale is hard-clipped, so check a boosted voice's peaks. Voices without `eq` are
+untouched.
+
 ## HTTP API
 Every request needs `Authorization: Bearer <token>`; otherwise **401**. JSON unless noted.
 
