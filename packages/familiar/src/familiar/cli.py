@@ -39,6 +39,7 @@ from familiar.memory import MemoryKeeper, MemoryStore
 from familiar.persona import Persona, load_persona
 from familiar.plugins import GROUPS, available, command_plugins, load
 from familiar.session_settings import SessionSettings
+from familiar.speech import patient_speech
 from familiar.transcript import TranscriptLog
 from familiar.voice import VoiceSession
 
@@ -475,7 +476,9 @@ async def _say(args: argparse.Namespace) -> None:
         player = Player()
         runtime.stack.push_async_callback(player.aclose)
         voice = runtime.persona.voice(tts.name, runtime.language)
-        await player.play(tts.synthesize(args.text, voice, runtime.language))
+        # A one-shot command has no warm lease yet: let a local voice finish starting.
+        with patient_speech():
+            await player.play(tts.synthesize(args.text, voice, runtime.language))
         await player.wait_idle()
 
 

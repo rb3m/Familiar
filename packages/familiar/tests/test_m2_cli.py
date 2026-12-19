@@ -84,3 +84,44 @@ def test_text_game_events_while_waiting_for_input(monkeypatch, capsys) -> None:
     run(scenario())
     assert "Test (event: landmark): Hello." in capsys.readouterr().out
     assert [kind for kind, _ in log.records] == ["event", "assistant", "user", "assistant"]
+
+
+def test_say_waits_patiently_for_a_local_voice(monkeypatch) -> None:
+    from familiar.speech import PATIENT_SPEECH
+
+    seen = []
+
+    class TTS:
+        name = "local"
+
+        async def synthesize(self, text, voice, language):
+            seen.append((PATIENT_SPEECH.get(), text, voice, language))
+            return
+            yield
+
+    class Player:
+        async def play(self, chunks):
+            async for _ in chunks:
+                pass
+
+        async def wait_idle(self):
+            pass
+
+        async def aclose(self):
+            pass
+
+    @asynccontextmanager
+    async def runtime(args):
+        async with AsyncExitStack() as stack:
+            yield SimpleNamespace(
+                speech=lambda kind: TTS(),
+                persona=SimpleNamespace(voice=lambda backend, language: f"{backend}-{language}"),
+                language="es",
+                stack=stack,
+            )
+
+    monkeypatch.setattr(cli, "_runtime", runtime)
+    monkeypatch.setattr(cli, "Player", Player)
+
+    run(cli._say(argparse.Namespace(text="Hola")))
+    assert seen == [(True, "Hola", "local-es", "es")]
