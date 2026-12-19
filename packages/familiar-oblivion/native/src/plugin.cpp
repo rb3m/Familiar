@@ -154,6 +154,7 @@ void OBSEAPI on_message(OBSE::MessagingInterface::Message* message)
     try {
         // Written before any save loads so a probe sees the plugin on the title screen.
         write_disconnected();
+        install_hooks();
         std::call_once(poller_started, start_poller);
     } catch (...) {
         REX::ERROR("Could not handle an OBSE lifecycle message");

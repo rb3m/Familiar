@@ -81,11 +81,39 @@ int main()
         "PLAYER|89.13|100.00|37.50|105.00|97.75|120.00|9|314|1|1|1|13.25|12|3|40|1|1|1|1|1\n"
         "MENUS|0|\nCELL|\nWORLD|\nREGION|\n" + tail);
 
+    const std::string long_text = std::string(1199, 'a') + "\xC3\xA9" + "tail";
+    snapshot.book = familiar::Book{
+        .form_id = 0x000A1B2C,
+        .title = "Real|Barenziah\n",
+        .teaches = "speechcraft",
+        .from_world = true,
+        .text = "Line one\r\nLine|two",
+    };
+    snapshot.persuasion = familiar::Persuasion{
+        .seq = 3, .npc_name = "Bob|the\nNPC", .delta = -2.5f, .disposition = 47.0f, .in_persuasion = true};
+    const std::string tail_start = tail.substr(0, tail.size() - 4);
+    ok &= expect("book and persuasion", snapshot, header +
+        "PLAYER|89.13|100.00|37.50|105.00|97.75|120.00|9|314|1|1|1|13.25|12|3|40|1|1|1|1|1\n"
+        "MENUS|0|\nCELL|\nWORLD|\nREGION|\n" + tail_start +
+        "BOOK|000A1B2C|Real Barenziah |speechcraft|1\n"
+        "BOOKTEXT|Line one  Line two\n"
+        "PERSUASION|3|Bob the NPC|-2.50|47.00|1\nEND\n");
+
+    snapshot.book->teaches.clear();
+    snapshot.book->from_world = false;
+    snapshot.book->text = long_text;
+    snapshot.persuasion.reset();
+    ok &= expect("book excerpt cuts on a character boundary", snapshot, header +
+        "PLAYER|89.13|100.00|37.50|105.00|97.75|120.00|9|314|1|1|1|13.25|12|3|40|1|1|1|1|1\n"
+        "MENUS|0|\nCELL|\nWORLD|\nREGION|\n" + tail_start +
+        "BOOK|000A1B2C|Real Barenziah ||0\n"
+        "BOOKTEXT|" + std::string(1199, 'a') + "\nEND\n");
+
     snapshot.connected = false;
     snapshot.session = "next";
     ok &= expect("disconnected", snapshot, "FORMAT|1\nSESSION|next\nSTATE|disconnected\nEND\n");
     if (!ok) {
         return 1;
     }
-    std::cout << "Formatter test passed (connected, interior, disconnected).\n";
+    std::cout << "Formatter test passed (connected, interior, book, persuasion, disconnected).\n";
 }

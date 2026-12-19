@@ -1,6 +1,7 @@
 #include "snapshot.h"
 
 #include <cmath>
+#include <format>
 #include <iomanip>
 #include <locale>
 #include <sstream>
@@ -36,6 +37,33 @@ void write_text_record(std::ostream& out, std::string_view record, std::string_v
     out << '\n';
 }
 
+void write_name_record(std::ostream& out, std::string_view record, std::string_view value)
+{
+    if (value.empty()) {
+        return;
+    }
+    write_text_record(out, record, value);
+}
+
+void write_book(std::ostream& out, const Book& book)
+{
+    out << "BOOK|" << std::format("{:08X}", book.form_id) << '|';
+    write_text(out, book.title);
+    out << '|';
+    write_text(out, book.teaches);
+    out << '|' << book.from_world << '\n';
+    write_name_record(out, "BOOKTEXT", book_excerpt(book.text));
+}
+
+void write_persuasion(std::ostream& out, const Persuasion& persuasion)
+{
+    out << "PERSUASION|" << persuasion.seq << '|';
+    write_text(out, persuasion.npc_name);
+    write_float_field(out, persuasion.delta);
+    write_float_field(out, persuasion.disposition);
+    out << '|' << persuasion.in_persuasion << '\n';
+}
+
 void write_player(std::ostream& out, const Snapshot& snapshot)
 {
     out << "PLAYER";
@@ -67,6 +95,20 @@ void write_menus(std::ostream& out, const Snapshot& snapshot)
 }
 
 }  // namespace
+
+std::string_view book_excerpt(std::string_view text)
+{
+    constexpr std::size_t max_bytes = 1200;
+    if (text.size() <= max_bytes) {
+        return text;
+    }
+    auto end = max_bytes;
+    // If the first excluded byte is a continuation, omit its whole character.
+    while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xc0) == 0x80) {
+        --end;
+    }
+    return text.substr(0, end);
+}
 
 std::string format_snapshot(const Snapshot& snapshot)
 {
@@ -100,7 +142,14 @@ std::string format_snapshot(const Snapshot& snapshot)
         write_float_field(out, skill);
     }
     out << "\nSTATS|" << snapshot.days_passed << '|' << snapshot.oblivion_gates_shut << '|' << snapshot.quests_completed
-        << '|' << snapshot.murders << "\nEND\n";
+        << '|' << snapshot.murders << '\n';
+    if (snapshot.book) {
+        write_book(out, *snapshot.book);
+    }
+    if (snapshot.persuasion) {
+        write_persuasion(out, *snapshot.persuasion);
+    }
+    out << "END\n";
     return out.str();
 }
 
