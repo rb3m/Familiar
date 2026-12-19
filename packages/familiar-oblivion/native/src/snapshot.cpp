@@ -60,8 +60,7 @@ void write_persuasion(std::ostream& out, const Persuasion& persuasion)
     out << "PERSUASION|" << persuasion.seq << '|';
     write_text(out, persuasion.npc_name);
     write_float_field(out, persuasion.delta);
-    write_float_field(out, persuasion.disposition);
-    out << '|' << persuasion.in_persuasion << '\n';
+    out << '|' << persuasion.disposition << '|' << persuasion.in_persuasion << '\n';
 }
 
 void write_player(std::ostream& out, const Snapshot& snapshot)

@@ -90,14 +90,14 @@ int main()
         .text = "Line one\r\nLine|two",
     };
     snapshot.persuasion = familiar::Persuasion{
-        .seq = 3, .npc_name = "Bob|the\nNPC", .delta = -2.5f, .disposition = 47.0f, .in_persuasion = true};
+        .seq = 3, .npc_name = "Bob|the\nNPC", .delta = -2.5f, .disposition = 47, .in_persuasion = true};
     const std::string tail_start = tail.substr(0, tail.size() - 4);
     ok &= expect("book and persuasion", snapshot, header +
         "PLAYER|89.13|100.00|37.50|105.00|97.75|120.00|9|314|1|1|1|13.25|12|3|40|1|1|1|1|1\n"
         "MENUS|0|\nCELL|\nWORLD|\nREGION|\n" + tail_start +
         "BOOK|000A1B2C|Real Barenziah |speechcraft|1\n"
         "BOOKTEXT|Line one  Line two\n"
-        "PERSUASION|3|Bob the NPC|-2.50|47.00|1\nEND\n");
+        "PERSUASION|3|Bob the NPC|-2.50|47|1\nEND\n");
 
     snapshot.book->teaches.clear();
     snapshot.book->from_world = false;

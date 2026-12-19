@@ -26,7 +26,7 @@ struct Persuasion {
     std::uint64_t seq{};
     std::string npc_name;
     float delta{};
-    float disposition{};
+    std::int32_t disposition{};
     bool in_persuasion{};
 };
 

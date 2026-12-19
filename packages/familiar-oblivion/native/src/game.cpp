@@ -300,7 +300,7 @@ bool hooked_book_activate(RE::TESObjectBOOK* self, RE::TESObjectREFR* target, RE
 void remember_persuasion(RE::Character& npc, RE::Actor& player, float amount)
 {
     const char* name = RE::TESFullName::GetFullName(&npc);
-    const auto disposition = static_cast<float>(npc.GetDisposition(&player));
+    const std::int32_t disposition = npc.GetDisposition(&player);
     const bool in_persuasion = menu_is_open(RE::MENU_CLASS::kPersuasionMenu);
     std::scoped_lock lock(hook_mutex);
     last_persuasion = Persuasion{
