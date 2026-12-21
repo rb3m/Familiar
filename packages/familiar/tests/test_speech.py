@@ -5,7 +5,7 @@ from familiar.fallback import FallbackTTS
 from familiar.interfaces import AudioChunk
 from familiar.persona import Persona
 from familiar.pipeline.sentences import SentenceSplitter
-from familiar.speech import MARKUP_RULE, is_direction, speakable
+from familiar.speech import MARKUP_RULE, is_direction, looks_like_call, speakable
 
 
 class Voice:
@@ -57,11 +57,22 @@ class Voice:
         ("[Tool call: play_music(query='rock')] Enjoy the music.", "Enjoy the music.", None),
         ("A tool call lets me control the music.", "A tool call lets me control the music.", None),
         ("[play_music(query='rock', genres=['rock'], kind='genre')] Da.", "Da.", None),
+        # Bare tool names leaked on their own line (e.g. hand_off on non-tool turns).
+        ("hand_off", "", ""),
+        ("Cyclops, play some Kraftwerk!\nhand_off", "Cyclops, play some Kraftwerk!", None),
+        ("hand_off(to='cyclops')", "", ""),
+        ("hand_off\nhand_off", "", ""),
     ],
 )
 def test_speakable(text, plain, v3):
     assert speakable(text) == plain
     assert speakable(text, Voice("v3", tags=True)) == (v3 if v3 is not None else plain)
+
+
+def test_looks_like_call_catches_bare_tool_lines():
+    assert looks_like_call("hand_off")
+    assert looks_like_call("Play Kraftwerk!\nhand_off")
+    assert not looks_like_call("Hand off the helm, Captain.")
 
 
 def test_direction_needs_an_action_word():

@@ -30,6 +30,8 @@ TAG = re.compile(r"\[([a-z]+(?: [a-z]+)*)\]")
 # A tool call written out as text instead of made: "[play_music(query='rock')]",
 # "{play_music: rock}", "[Tool call: play_…". Never spoken (ADR 0021).
 CALL_START = re.compile(r"[\[{]\s*(?:tool[ _-]?call\b|[a-z]+(?:_[a-z]+)+\s*[(:])", re.IGNORECASE)
+# A bare tool identifier or call on its own line (e.g. "hand_off" leaked as plain text).
+BARE_CALL = re.compile(r"(?:^|\n)\s*[a-z]+(?:_[a-z]+)+\s*(?:\([^)]*\))?\s*[.!]?\s*(?=\n|$)")
 CLOSERS = {"[": "]", "{": "}", "(": ")"}
 SPAN = re.compile(r"\*{1,2}([^*]+?)\*{1,2}")
 WORD = re.compile(r"[^\W\d_]+")
@@ -132,11 +134,11 @@ def _call_end(text: str, start: int) -> int:
 def strip_calls(text: str) -> str:
     while (match := CALL_START.search(text)) is not None:
         text = text[: match.start()] + text[_call_end(text, match.start()) :]
-    return text
+    return BARE_CALL.sub("\n", text).strip()
 
 
 def looks_like_call(text: str) -> bool:
-    return CALL_START.search(text) is not None
+    return CALL_START.search(text) is not None or BARE_CALL.search(text) is not None
 
 
 def open_markup(text: str) -> bool:

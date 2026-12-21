@@ -564,10 +564,57 @@ async def test_events_and_banter_never_offer_handoff(tmp_path, crew):
         [[LLMChunk(text="A star.")], [LLMChunk(text="mira: Hello.\nfrieren: Hi.")]],
         tools=tools,
     )
-    await consume(chat.interject(event()))
+    cue = event()
+    cue.data["speaker_id"] = "frieren"
+    await consume(chat.interject(cue))
     await consume(chat.banter_scene())
     assert len(chat.llm.requests) == 2
     assert all(request[2] == [] for request in chat.llm.requests)
+    assert all("hand_off" not in request[1] for request in chat.llm.requests)
+
+
+async def test_other_crew_game_events_do_not_leak_into_speaker_history(tmp_path, crew):
+    chat = conversation(
+        tmp_path,
+        crew,
+        [[LLMChunk(text="Surface now.")], [LLMChunk(text="Nice kelp.")]],
+    )
+    oxygen = event("low_oxygen")
+    oxygen.data["summary"] = "Only 24 seconds of breath left."
+    oxygen.data["speaker_id"] = "mira"
+    kelp = event("biome_entered")
+    kelp.data["summary"] = "Entered Kelp Forest."
+    kelp.data["speaker_id"] = "frieren"
+    await consume(chat.interject(oxygen))
+    await consume(chat.interject(kelp))
+    frieren_messages, frieren_system, _ = chat.llm.requests[1]
+    assert len(frieren_messages) == 1
+    assert "Entered Kelp Forest." in frieren_messages[0].text
+    assert "24 seconds" not in frieren_messages[0].text
+    assert "Mira: Surface now." in frieren_system
+
+
+async def test_heard_sentence_before_interruption_is_guarded_against_repeats(tmp_path, crew):
+    repeated = "Our Seamoth power is critically low right now!"
+    chat = conversation(
+        tmp_path,
+        crew,
+        [
+            [LLMChunk(text=f"{repeated} Return to base immediately!")],
+            [LLMChunk(text=f"{repeated} Fine, we have spare batteries.")],
+        ],
+    )
+    chat.playback_ack_required = True
+    async with aclosing(chat.ask("Frieren, status?")) as source:
+        assert await anext(source) == repeated
+        chat.acknowledge_playback()
+        assert await anext(source) == "Return to base immediately!"
+        # Cut off during the second sentence without acknowledging it.
+    assert chat.records[-1].heard is False
+    spoken = await consume(chat.ask("Frieren, we have plenty of batteries"))
+    assert spoken == ["Fine, we have spare batteries."]
+    _, system, _ = chat.llm.requests[-1]
+    assert "do not repeat or restart" in system
 
 
 async def test_single_persona_with_carrier_tools_has_no_handoff(tmp_path, crew):

@@ -25,6 +25,7 @@ from familiar.fallback import llm_budget_blocked
 from familiar.flavor import FlavorKeeper, flavor_hint
 from familiar.hands import ActionKeeper
 from familiar.history import (
+    RELAY_HINTS,
     DefaultHistoryRenderer,
     HistoryRecord,
     HistoryRenderer,
@@ -76,6 +77,11 @@ ACTION_RULE = (
 
 
 HANDOFF = "hand_off"
+HANDOFF_RULE = (
+    "\n\nHand-off: when the player asks for another crew member's job, call hand_off "
+    "with an optional short in-character remark, after doing your own part. "
+    "Never say a tool's name aloud."
+)
 
 
 def handoff_spec(targets: dict[str, Persona], crew: Crew) -> ToolSpec:
@@ -173,7 +179,7 @@ class Conversation:
         self, message: Message, *, heard: bool = True, kind: str | None = None
     ) -> None:
         speaker = persona_id(self.speaker)
-        if message.role == "user":
+        if message.role == "user" and kind != "game_event":
             speaker = "player"
         kinds = {"user": "player", "assistant": "assistant", "tool": "tool_result"}
         if message.role == "assistant" and heard:
@@ -613,6 +619,12 @@ class Conversation:
         if player_turn and targets:
             specs.append(handoff_spec(targets, self.crew))
             specs.extend(self._relay_specs(specs, visited))
+        if any(spec.name == HANDOFF for spec in specs):
+            system += HANDOFF_RULE
+            others = [role for role in ROLES if self.crew.holders[role] != self.speaker]
+            relay_hints = "".join(RELAY_HINTS[role] for role in others if role in RELAY_ROLES)
+            if relay_hints:
+                system += " " + relay_hints.strip()
         if any(spec.name == "set_alert" for spec in specs):
             system += ALERT_RULE
         if any(spec.name.startswith("act_") for spec in specs):
@@ -896,6 +908,8 @@ class Conversation:
                     before = self._playback_acks
                     yield sentence
                     sentence_heard = self._was_heard(before)
+                    if sentence_heard:
+                        self._note_line(sentence)
                     heard = heard and sentence_heard
                     self._note_heard(sentence_heard)
             completed = True

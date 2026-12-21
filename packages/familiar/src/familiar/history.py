@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
-from familiar.crew import DJ, RELAY_ROLES, ROLE_DUTIES, ROLES, Crew, persona_id
+from familiar.crew import DJ, ROLE_DUTIES, ROLES, Crew, persona_id
 from familiar.interfaces import Message, ToolCall
 from familiar.persona import Persona
 
@@ -93,11 +93,11 @@ class DefaultHistoryRenderer:
         has_others = any(
             record.speaker_id not in {"player", persona_id(speaker)} for record in records
         )
-        transcript = [self._line(record, speaker, crew) for record in records]
-        if has_others:
+        transcript = [line for record in records if (line := self._line(record, speaker, crew))]
+        if has_others and transcript:
             system += (
                 "\n\nConversation so far, oldest first (context only; do not continue it as "
-                "anyone but yourself):\n" + "\n".join(line for line in transcript if line)
+                "anyone but yourself):\n" + "\n".join(transcript)
             )
         own = [record for record in records if record.speaker_id in {"player", persona_id(speaker)}]
         return self._own_history(system, own)
@@ -113,10 +113,8 @@ class DefaultHistoryRenderer:
             for role in others
         )
         return (
-            f"\n{jobs} When the player asks for one of those, call hand_off when offered, "
-            "with an optional short in-character remark, after doing your own part. "
-            + "".join(RELAY_HINTS[role] for role in others if role in RELAY_ROLES)
-            + "Do not claim to do it yourself. Never say a tool's name aloud."
+            f"\n{jobs} Do not claim to do another crew member's job yourself. "
+            "Never say a tool's name aloud."
         )
 
     def _own_history(self, system: str, records: list[HistoryRecord]) -> tuple[str, list[Message]]:
@@ -126,7 +124,11 @@ class DefaultHistoryRenderer:
             if record.kind in {"assistant", "banter"} and not record.heard and record.text
         ]
         if cut_off:
-            system += "\n\nCut-off generations (not said in full):\n" + "\n".join(cut_off)
+            system += (
+                "\n\nCut-off generations (not said in full). "
+                "The player interrupted; do not repeat or restart these — "
+                "answer the player's latest message instead:\n" + "\n".join(cut_off)
+            )
         messages = [
             self._message(record)
             for record in records
